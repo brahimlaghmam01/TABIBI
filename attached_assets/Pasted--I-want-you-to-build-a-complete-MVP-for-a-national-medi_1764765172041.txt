@@ -1,0 +1,105 @@
+“I want you to build a complete MVP for a national medical appointment booking platform in Morocco, using Arabic (Modern Standard Arabic) and French as the two interface languages.
+
+The default language of the website should be Arabic, and French should be available as an optional secondary language via a language switcher.
+
+Please develop the system using the following stack only:
+PHP Native + MySQL + Tailwind CSS
+The design must be modern, clean, responsive, and suitable for both desktop and mobile users.
+
+✨ MVP Requirements:
+
+1) Front-End (Patients):
+
+Homepage with search fields (City + Medical Specialty).
+
+Search results page listing doctors by selected city and specialty.
+
+Doctor profile page (photo, information, price, specialty, schedule, reviews).
+
+Appointment booking page (select date and time).
+
+Patient dashboard (appointments, cancellations, profile settings).
+
+2) Doctor Back-Office:
+
+Doctor Login / Register system.
+
+Doctor dashboard showing appointments.
+
+Calendar to manage availability.
+
+Add / edit daily working hours (schedule).
+
+Edit doctor information (price, specialty, address, bio).
+
+Messaging system between doctor and patient.
+
+Basic notifications system.
+
+3) Admin Panel:
+
+Admin authentication.
+
+Management of doctors, patients, appointments, and reviews.
+
+Subscription management for doctors.
+
+General statistics and reports.
+
+📌 Database (MySQL):
+
+Create the full schema with tables and fields for:
+
+users
+
+doctors
+
+doctor_schedule
+
+appointments
+
+reviews
+
+subscriptions
+
+messages
+
+Include primary keys, foreign keys, and appropriate data types.
+
+🎨 UI/UX Requirements:
+
+Interface available in Arabic and French.
+
+Modern Moroccan-inspired color palette (green/blue tones).
+
+Tailwind CSS for all styling.
+
+Clean, medical, professional layout.
+
+💰 Monetization:
+
+Monthly subscription plans for doctors.
+
+Featured doctor promotion.
+
+📦 Deliverables:
+
+Complete folder structure for the project.
+
+All essential PHP files (Auth, Dashboard, Search, Booking, Admin).
+
+Tailwind CSS front-end code.
+
+A fully prepared SQL file ready to import.
+
+Ready-to-run pages:
+
+Homepage
+
+Search page
+
+Doctor profile page
+
+Booking page
+
+Full implementation notes and step-by-step instructions for running the project.
