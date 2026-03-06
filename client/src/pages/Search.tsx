@@ -17,88 +17,55 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { Slider } from '@/components/ui/slider';
-import { Search as SearchIcon, Filter, X } from 'lucide-react';
+import { Search as SearchIcon, Filter, X, Loader2 } from 'lucide-react';
 
-// todo: remove mock functionality
-const mockDoctors = [
-  {
-    id: '1',
-    name: 'د. فاطمة الزهراء',
-    specialty: 'أمراض القلب',
-    specialtyKey: 'cardiology',
-    city: 'الدار البيضاء',
-    cityKey: 'casablanca',
-    price: 350,
-    rating: 4.9,
-    reviewCount: 156,
-    isFeatured: true,
-    isVerified: true,
-    isAvailableToday: true,
-  },
-  {
-    id: '2',
-    name: 'د. أحمد بنعلي',
-    specialty: 'أمراض القلب',
-    specialtyKey: 'cardiology',
-    city: 'الدار البيضاء',
-    cityKey: 'casablanca',
-    price: 300,
-    rating: 4.8,
-    reviewCount: 98,
-    isVerified: true,
-    isAvailableToday: false,
-  },
-  {
-    id: '3',
-    name: 'د. ليلى العلوي',
-    specialty: 'أمراض القلب',
-    specialtyKey: 'cardiology',
-    city: 'الدار البيضاء',
-    cityKey: 'casablanca',
-    price: 400,
-    rating: 4.7,
-    reviewCount: 87,
-    isVerified: true,
-    isAvailableToday: true,
-  },
-  {
-    id: '4',
-    name: 'د. محمد الحسني',
-    specialty: 'طب عام',
-    specialtyKey: 'general',
-    city: 'الرباط',
-    cityKey: 'rabat',
-    price: 200,
-    rating: 4.6,
-    reviewCount: 234,
-    isVerified: true,
-    isAvailableToday: true,
-  },
-  {
-    id: '5',
-    name: 'د. سعاد المنصوري',
-    specialty: 'طب الأطفال',
-    specialtyKey: 'pediatrics',
-    city: 'مراكش',
-    cityKey: 'marrakech',
-    price: 250,
-    rating: 4.9,
-    reviewCount: 312,
-    isFeatured: true,
-    isVerified: true,
-    isAvailableToday: false,
-  },
-];
+interface ApiDoctor {
+  id: number;
+  user_id: number;
+  specialty: string;
+  bio: string;
+  bio_fr: string;
+  price: string;
+  city: string;
+  is_featured: boolean;
+  is_verified: boolean;
+  rating: string;
+  total_reviews: number;
+  user: {
+    id: number;
+    name: string;
+    email: string;
+    avatar: string | null;
+  };
+}
+
+interface DoctorDisplay {
+  id: string;
+  name: string;
+  specialty: string;
+  specialtyKey: string;
+  city: string;
+  cityKey: string;
+  price: number;
+  rating: number;
+  reviewCount: number;
+  avatar?: string;
+  isFeatured: boolean;
+  isVerified: boolean;
+  isAvailableToday: boolean;
+}
 
 export default function SearchPage() {
   const { t, isRTL } = useLanguage();
   const search = useSearch();
   const [, setLocation] = useLocation();
-  
+
   const params = new URLSearchParams(search);
   const initialCity = params.get('city') || '';
   const initialSpecialty = params.get('specialty') || '';
 
+  const [doctors, setDoctors] = useState<DoctorDisplay[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [city, setCity] = useState(initialCity);
   const [specialty, setSpecialty] = useState(initialSpecialty);
   const [searchQuery, setSearchQuery] = useState('');
@@ -107,6 +74,46 @@ export default function SearchPage() {
   const [verifiedOnly, setVerifiedOnly] = useState(false);
   const [sortBy, setSortBy] = useState('rating');
   const [showFilters, setShowFilters] = useState(false);
+
+  // Fetch doctors from API
+  useEffect(() => {
+    const fetchDoctors = async () => {
+      setIsLoading(true);
+      try {
+        const queryParams = new URLSearchParams();
+        if (city && city !== 'all') queryParams.append('city', city);
+        if (specialty && specialty !== 'all') queryParams.append('specialty', specialty);
+
+        const response = await fetch(`/api/doctors?${queryParams.toString()}`);
+        const result = await response.json();
+
+        if (result.success && result.data?.data) {
+          const mappedDoctors: DoctorDisplay[] = result.data.data.map((doc: ApiDoctor) => ({
+            id: String(doc.id),
+            name: doc.user?.name || 'Unknown',
+            specialty: doc.specialty,
+            specialtyKey: doc.specialty.toLowerCase().replace(/\s+/g, ''),
+            city: doc.city || '',
+            cityKey: (doc.city || '').toLowerCase().replace(/\s+/g, ''),
+            price: parseFloat(doc.price) || 0,
+            rating: parseFloat(doc.rating) || 0,
+            reviewCount: doc.total_reviews || 0,
+            avatar: doc.user?.avatar || undefined,
+            isFeatured: doc.is_featured,
+            isVerified: doc.is_verified,
+            isAvailableToday: false, // TODO: calculate from schedules
+          }));
+          setDoctors(mappedDoctors);
+        }
+      } catch (error) {
+        console.error('Failed to fetch doctors:', error);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    fetchDoctors();
+  }, [city, specialty]);
 
   const cities = [
     { value: 'casablanca', label: t('city.casablanca') },
@@ -128,13 +135,11 @@ export default function SearchPage() {
     { value: 'orthopedics', label: t('specialty.orthopedics') },
   ];
 
-  const filteredDoctors = mockDoctors.filter((doctor) => {
-    if (city && doctor.cityKey !== city) return false;
-    if (specialty && doctor.specialtyKey !== specialty) return false;
+  const filteredDoctors = doctors.filter((doctor) => {
     if (availableToday && !doctor.isAvailableToday) return false;
     if (verifiedOnly && !doctor.isVerified) return false;
     if (doctor.price < priceRange[0] || doctor.price > priceRange[1]) return false;
-    if (searchQuery && !doctor.name.includes(searchQuery)) return false;
+    if (searchQuery && !doctor.name.toLowerCase().includes(searchQuery.toLowerCase())) return false;
     return true;
   });
 
@@ -278,13 +283,22 @@ export default function SearchPage() {
                 </Select>
               </div>
 
-              {sortedDoctors.length === 0 ? (
+              {isLoading ? (
+                <Card className="overflow-visible">
+                  <CardContent className="p-12 text-center">
+                    <Loader2 className="h-12 w-12 mx-auto text-primary mb-4 animate-spin" />
+                    <h3 className="font-semibold text-lg mb-2">
+                      {isRTL ? 'جاري التحميل...' : 'Chargement...'}
+                    </h3>
+                  </CardContent>
+                </Card>
+              ) : sortedDoctors.length === 0 ? (
                 <Card className="overflow-visible">
                   <CardContent className="p-12 text-center">
                     <SearchIcon className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
                     <h3 className="font-semibold text-lg mb-2">{t('search.noResults')}</h3>
                     <p className="text-muted-foreground text-sm">
-                      {isRTL 
+                      {isRTL
                         ? 'جرب تغيير معايير البحث للعثور على نتائج أكثر'
                         : 'Essayez de modifier vos critères de recherche pour trouver plus de résultats'
                       }

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useLocation } from 'wouter';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { useAuth, UserRole } from '@/contexts/AuthContext';
+import { useAuth } from '@/contexts/AuthContext';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 import { Button } from '@/components/ui/button';
@@ -60,7 +60,7 @@ export default function Register() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    
+
     if (!formData.name || !formData.email || !formData.password) {
       toast({
         title: isRTL ? 'خطأ' : 'Erreur',
@@ -79,33 +79,47 @@ export default function Register() {
       return;
     }
 
+    if (formData.password.length < 6) {
+      toast({
+        title: isRTL ? 'خطأ' : 'Erreur',
+        description: isRTL ? 'كلمة المرور يجب أن تكون 6 أحرف على الأقل' : 'Le mot de passe doit contenir au moins 6 caractères',
+        variant: 'destructive',
+      });
+      return;
+    }
+
     setIsLoading(true);
-    
-    // Simulate API call
-    await new Promise((resolve) => setTimeout(resolve, 1000));
-    
-    register({
+
+    const result = await register({
       name: formData.name,
       email: formData.email,
-      phone: formData.phone,
+      phone: formData.phone || undefined,
       password: formData.password,
+      password_confirmation: formData.confirmPassword,
       role: activeTab,
-      specialty: formData.specialty,
-      city: formData.city,
-    });
-    
-    setIsLoading(false);
-    
-    toast({
-      title: isRTL ? 'تم التسجيل بنجاح' : 'Inscription réussie',
-      description: isRTL ? 'مرحباً بك في طبيبي!' : 'Bienvenue sur Tabibii!',
+      specialty: activeTab === 'doctor' ? formData.specialty : undefined,
     });
 
-    // Redirect based on role
-    if (activeTab === 'doctor') {
-      setLocation('/doctor/dashboard');
+    setIsLoading(false);
+
+    if (result.success) {
+      toast({
+        title: isRTL ? 'تم التسجيل بنجاح' : 'Inscription réussie',
+        description: isRTL ? 'مرحباً بك في طبيبي!' : 'Bienvenue sur Tabibii!',
+      });
+
+      // Redirect based on role
+      if (activeTab === 'doctor') {
+        setLocation('/doctor/dashboard');
+      } else {
+        setLocation('/dashboard');
+      }
     } else {
-      setLocation('/dashboard');
+      toast({
+        title: isRTL ? 'خطأ' : 'Erreur',
+        description: result.error || (isRTL ? 'فشل التسجيل' : 'Échec de l\'inscription'),
+        variant: 'destructive',
+      });
     }
   };
 

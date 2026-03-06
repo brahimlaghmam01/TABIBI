@@ -1,53 +1,97 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { useLocation } from 'wouter';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { useAuth } from '@/contexts/AuthContext';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 import ConversationList from '@/components/ConversationList';
 import MessageThread from '@/components/MessageThread';
 import { Card, CardContent } from '@/components/ui/card';
-import { MessageSquare } from 'lucide-react';
+import { MessageSquare, Loader2 } from 'lucide-react';
 
-// todo: remove mock functionality
-const mockConversations = [
-  { id: '1', name: 'د. فاطمة الزهراء', lastMessage: 'شكراً لك، موعدك مؤكد', timestamp: '10:30', unreadCount: 2 },
-  { id: '2', name: 'د. أحمد بنعلي', lastMessage: 'هل يمكنني مساعدتك؟', timestamp: 'أمس', unreadCount: 0 },
-  { id: '3', name: 'د. ليلى العلوي', lastMessage: 'الموعد يوم الخميس', timestamp: '15/12', unreadCount: 1 },
-];
+interface Conversation {
+  id: string;
+  name: string;
+  lastMessage: string;
+  timestamp: string;
+  unreadCount: number;
+}
 
-const mockMessages: Record<string, Array<{ id: string; content: string; senderId: string; timestamp: string; isOwn: boolean }>> = {
-  '1': [
-    { id: '1', content: 'السلام عليكم، أود الاستفسار عن موعدي', senderId: 'me', timestamp: '10:20', isOwn: true },
-    { id: '2', content: 'وعليكم السلام، موعدك يوم الخميس الساعة 10:00 صباحاً', senderId: 'other', timestamp: '10:25', isOwn: false },
-    { id: '3', content: 'شكراً لك، موعدك مؤكد', senderId: 'other', timestamp: '10:30', isOwn: false },
-  ],
-  '2': [
-    { id: '1', content: 'مرحباً دكتور', senderId: 'me', timestamp: 'أمس', isOwn: true },
-    { id: '2', content: 'أهلاً، هل يمكنني مساعدتك؟', senderId: 'other', timestamp: 'أمس', isOwn: false },
-  ],
-  '3': [
-    { id: '1', content: 'هل الموعد لا يزال قائماً؟', senderId: 'me', timestamp: '15/12', isOwn: true },
-    { id: '2', content: 'نعم، الموعد يوم الخميس', senderId: 'other', timestamp: '15/12', isOwn: false },
-  ],
-};
+interface Message {
+  id: string;
+  content: string;
+  senderId: string;
+  timestamp: string;
+  isOwn: boolean;
+}
 
 export default function Messages() {
   const { t, isRTL } = useLanguage();
+  const { user, isAuthenticated } = useAuth();
+  const [, setLocation] = useLocation();
   const [selectedConversation, setSelectedConversation] = useState<string | null>(null);
-  const [conversations, setConversations] = useState(mockConversations);
-  const [allMessages, setAllMessages] = useState(mockMessages);
+  const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [allMessages, setAllMessages] = useState<Record<string, Message[]>>({});
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      setLocation('/login');
+      return;
+    }
+
+    const fetchConversations = async () => {
+      setIsLoading(true);
+      try {
+        const token = localStorage.getItem('auth_token');
+        const response = await fetch('/api/messages/conversations', {
+          headers: {
+            'Authorization': `Bearer ${token}`,
+          },
+        });
+        const result = await response.json();
+
+        if (result.success && result.data) {
+          const mappedConversations: Conversation[] = result.data.map((conv: {
+            id: number;
+            other_user?: { name: string };
+            last_message?: { content: string; created_at: string };
+            unread_count: number;
+          }) => ({
+            id: String(conv.id),
+            name: conv.other_user?.name || 'Unknown',
+            lastMessage: conv.last_message?.content || '',
+            timestamp: conv.last_message?.created_at
+              ? new Date(conv.last_message.created_at).toLocaleTimeString(isRTL ? 'ar-MA' : 'fr-FR', { hour: '2-digit', minute: '2-digit' })
+              : '',
+            unreadCount: conv.unread_count || 0,
+          }));
+          setConversations(mappedConversations);
+        }
+      } catch (error) {
+        console.error('Failed to fetch conversations:', error);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    fetchConversations();
+  }, [isAuthenticated, setLocation, isRTL]);
 
   const selectedRecipient = conversations.find((c) => c.id === selectedConversation);
   const currentMessages = selectedConversation ? allMessages[selectedConversation] || [] : [];
 
-  const handleSendMessage = (content: string) => {
+  const handleSendMessage = async (content: string) => {
     if (selectedConversation) {
-      const newMessage = {
+      const newMessage: Message = {
         id: Date.now().toString(),
         content,
         senderId: 'me',
         timestamp: new Date().toLocaleTimeString(isRTL ? 'ar-MA' : 'fr-FR', { hour: '2-digit', minute: '2-digit' }),
         isOwn: true,
       };
+
+      // Optimistically update UI
       setAllMessages((prev) => ({
         ...prev,
         [selectedConversation]: [...(prev[selectedConversation] || []), newMessage],
@@ -59,15 +103,79 @@ export default function Messages() {
             : c
         )
       );
+
+      // Send to API
+      try {
+        const token = localStorage.getItem('auth_token');
+        await fetch('/api/messages', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            conversation_id: selectedConversation,
+            content,
+          }),
+        });
+      } catch (error) {
+        console.error('Failed to send message:', error);
+      }
     }
   };
 
-  const handleSelectConversation = (id: string) => {
+  const handleSelectConversation = async (id: string) => {
     setSelectedConversation(id);
     setConversations((prev) =>
       prev.map((c) => (c.id === id ? { ...c, unreadCount: 0 } : c))
     );
+
+    // Fetch messages for this conversation
+    if (!allMessages[id]) {
+      try {
+        const token = localStorage.getItem('auth_token');
+        const response = await fetch(`/api/messages/conversations/${id}`, {
+          headers: {
+            'Authorization': `Bearer ${token}`,
+          },
+        });
+        const result = await response.json();
+
+        if (result.success && result.data) {
+          const mappedMessages: Message[] = result.data.map((msg: {
+            id: number;
+            content: string;
+            sender_id: number;
+            created_at: string;
+          }) => ({
+            id: String(msg.id),
+            content: msg.content,
+            senderId: String(msg.sender_id),
+            timestamp: new Date(msg.created_at).toLocaleTimeString(isRTL ? 'ar-MA' : 'fr-FR', { hour: '2-digit', minute: '2-digit' }),
+            isOwn: msg.sender_id === Number(user?.id),
+          }));
+          setAllMessages((prev) => ({
+            ...prev,
+            [id]: mappedMessages,
+          }));
+        }
+      } catch (error) {
+        console.error('Failed to fetch messages:', error);
+      }
+    }
   };
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen flex flex-col">
+        <Header />
+        <main className="flex-1 bg-muted/30 py-8 flex items-center justify-center">
+          <Loader2 className="h-12 w-12 animate-spin text-primary" />
+        </main>
+        <Footer />
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen flex flex-col">

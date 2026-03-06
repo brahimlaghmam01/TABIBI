@@ -28,6 +28,7 @@ interface AppointmentCardProps {
   time: string;
   location: string;
   status: AppointmentStatus;
+  reason?: string;
   onCancel?: (id: string) => void;
   onReschedule?: (id: string) => void;
   onMessage?: (id: string) => void;
@@ -42,6 +43,7 @@ export default function AppointmentCard({
   time,
   location,
   status,
+  reason,
   onCancel,
   onReschedule,
   onMessage,
@@ -107,6 +109,7 @@ export default function AppointmentCard({
             <div>
               <h4 className="font-semibold" data-testid={`text-appointment-doctor-${id}`}>{doctorName}</h4>
               <p className="text-sm text-muted-foreground">{specialty}</p>
+              {reason && <p className="text-xs text-muted-foreground mt-1">{reason}</p>}
             </div>
           </div>
           <Badge className={statusStyle.className} data-testid={`badge-status-${id}`}>

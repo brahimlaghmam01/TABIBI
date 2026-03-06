@@ -1,3 +1,4 @@
+import { useState, useEffect } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
@@ -5,54 +6,44 @@ import HeroSection from '@/components/HeroSection';
 import DoctorCard from '@/components/DoctorCard';
 import SpecialtyCard from '@/components/SpecialtyCard';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, ArrowRight, Shield, Clock, Users, CheckCircle } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Shield, Clock, Users, CheckCircle, Loader2 } from 'lucide-react';
 import { useLocation } from 'wouter';
 
-// todo: remove mock functionality
-const mockFeaturedDoctors = [
-  {
-    id: '1',
-    name: 'د. فاطمة الزهراء',
-    specialty: 'أمراض القلب',
-    specialtyKey: 'cardiology',
-    city: 'الدار البيضاء',
-    cityKey: 'casablanca',
-    price: 350,
-    rating: 4.9,
-    reviewCount: 156,
-    isFeatured: true,
-    isVerified: true,
-    isAvailableToday: true,
-  },
-  {
-    id: '2',
-    name: 'د. أحمد بنعلي',
-    specialty: 'طب الأطفال',
-    specialtyKey: 'pediatrics',
-    city: 'الرباط',
-    cityKey: 'rabat',
-    price: 300,
-    rating: 4.8,
-    reviewCount: 98,
-    isFeatured: true,
-    isVerified: true,
-    isAvailableToday: false,
-  },
-  {
-    id: '3',
-    name: 'د. ليلى العلوي',
-    specialty: 'الأمراض الجلدية',
-    specialtyKey: 'dermatology',
-    city: 'مراكش',
-    cityKey: 'marrakech',
-    price: 400,
-    rating: 4.7,
-    reviewCount: 87,
-    isFeatured: true,
-    isVerified: true,
-    isAvailableToday: true,
-  },
-];
+interface ApiDoctor {
+  id: number;
+  user_id: number;
+  specialty: string;
+  bio: string;
+  bio_fr: string;
+  price: string;
+  city: string;
+  is_featured: boolean;
+  is_verified: boolean;
+  rating: string;
+  total_reviews: number;
+  user: {
+    id: number;
+    name: string;
+    email: string;
+    avatar: string | null;
+  };
+}
+
+interface DoctorDisplay {
+  id: string;
+  name: string;
+  specialty: string;
+  specialtyKey: string;
+  city: string;
+  cityKey: string;
+  price: number;
+  rating: number;
+  reviewCount: number;
+  avatar?: string;
+  isFeatured: boolean;
+  isVerified: boolean;
+  isAvailableToday: boolean;
+}
 
 const specialties = [
   { key: 'general', count: 1250 },
@@ -68,6 +59,42 @@ const specialties = [
 export default function Home() {
   const { t, isRTL } = useLanguage();
   const [, setLocation] = useLocation();
+  const [featuredDoctors, setFeaturedDoctors] = useState<DoctorDisplay[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchFeaturedDoctors = async () => {
+      try {
+        const response = await fetch('/api/doctors?featured=1');
+        const result = await response.json();
+
+        if (result.success && result.data?.data) {
+          const mappedDoctors: DoctorDisplay[] = result.data.data.slice(0, 3).map((doc: ApiDoctor) => ({
+            id: String(doc.id),
+            name: doc.user?.name || 'Unknown',
+            specialty: doc.specialty,
+            specialtyKey: doc.specialty.toLowerCase().replace(/\s+/g, ''),
+            city: doc.city || '',
+            cityKey: (doc.city || '').toLowerCase().replace(/\s+/g, ''),
+            price: parseFloat(doc.price) || 0,
+            rating: parseFloat(doc.rating) || 0,
+            reviewCount: doc.total_reviews || 0,
+            avatar: doc.user?.avatar || undefined,
+            isFeatured: doc.is_featured,
+            isVerified: doc.is_verified,
+            isAvailableToday: false,
+          }));
+          setFeaturedDoctors(mappedDoctors);
+        }
+      } catch (error) {
+        console.error('Failed to fetch featured doctors:', error);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    fetchFeaturedDoctors();
+  }, []);
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -122,11 +149,21 @@ export default function Home() {
                 {isRTL ? <ArrowLeft className="h-4 w-4 mr-2" /> : <ArrowRight className="h-4 w-4 ml-2" />}
               </Button>
             </div>
-            <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6">
-              {mockFeaturedDoctors.map((doctor) => (
-                <DoctorCard key={doctor.id} {...doctor} />
-              ))}
-            </div>
+            {isLoading ? (
+              <div className="flex justify-center py-12">
+                <Loader2 className="h-8 w-8 animate-spin text-primary" />
+              </div>
+            ) : featuredDoctors.length > 0 ? (
+              <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6">
+                {featuredDoctors.map((doctor) => (
+                  <DoctorCard key={doctor.id} {...doctor} />
+                ))}
+              </div>
+            ) : (
+              <div className="text-center py-12 text-muted-foreground">
+                {isRTL ? 'لا يوجد أطباء مميزون حالياً' : 'Aucun médecin en vedette pour le moment'}
+              </div>
+            )}
           </div>
         </section>
 

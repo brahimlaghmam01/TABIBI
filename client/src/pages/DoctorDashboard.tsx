@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import StatsChart from '@/components/StatsChart';
 import { useLocation } from 'wouter';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
@@ -23,49 +24,225 @@ import {
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 
-// todo: remove mock functionality
-const mockTodayAppointments = [
-  { id: '1', patientName: 'أحمد محمد', time: '09:00', status: 'confirmed', reason: 'فحص دوري' },
-  { id: '2', patientName: 'سارة علي', time: '10:30', status: 'pending', reason: 'استشارة' },
-  { id: '3', patientName: 'محمد حسن', time: '11:30', status: 'confirmed', reason: 'متابعة' },
-  { id: '4', patientName: 'فاطمة أحمد', time: '14:00', status: 'confirmed', reason: 'فحص أول' },
-];
-
 const mockRecentActivity = [
-  { id: '1', type: 'appointment', text: 'موعد جديد من أحمد محمد', time: 'منذ 5 دقائق' },
-  { id: '2', type: 'review', text: 'تقييم جديد 5 نجوم من سارة علي', time: 'منذ ساعة' },
-  { id: '3', type: 'message', text: 'رسالة جديدة من محمد حسن', time: 'منذ ساعتين' },
-  { id: '4', type: 'cancellation', text: 'إلغاء موعد من كريم الحسني', time: 'منذ 3 ساعات' },
-];
+    { id: '1', type: 'appointment', text: 'موعد جديد من أحمد محمد', time: 'منذ 5 دقائق' },
+    { id: '2', type: 'review', text: 'تقييم جديد 5 نجوم من سارة علي', time: 'منذ ساعة' },
+    { id: '3', type: 'message', text: 'رسالة جديدة من محمد حسن', time: 'منذ ساعتين' },
+    { id: '4', type: 'cancellation', text: 'إلغاء موعد من كريم الحسني', time: 'منذ 3 ساعات' },
+  ];
 
-export default function DoctorDashboard() {
-  const { t, isRTL } = useLanguage();
-  const { user } = useAuth();
-  const [, setLocation] = useLocation();
-  const { toast } = useToast();
+  export default function DoctorDashboard() {
+    const { t, isRTL } = useLanguage();
+    const { user, isAuthenticated } = useAuth();
+    const [, setLocation] = useLocation();
+    const { toast } = useToast();
 
-  const [appointments, setAppointments] = useState(mockTodayAppointments);
+    // Redirect unauthenticated users to login
+    if (!isAuthenticated) {
+      setLocation('/login');
+      return null;
+    }
 
-  const handleConfirmAppointment = (id: string) => {
-    setAppointments((prev) =>
-      prev.map((a) => (a.id === id ? { ...a, status: 'confirmed' } : a))
-    );
-    toast({
-      title: isRTL ? 'تم التأكيد' : 'Confirmé',
-      description: isRTL ? 'تم تأكيد الموعد بنجاح' : 'Le rendez-vous a été confirmé',
-    });
-  };
+    // Redirect non-doctors to patient dashboard
+    if (isAuthenticated && user?.role !== 'doctor') {
+      setLocation('/dashboard');
+      return null;
+    }
 
-  const handleRejectAppointment = (id: string) => {
-    setAppointments((prev) =>
-      prev.map((a) => (a.id === id ? { ...a, status: 'cancelled' } : a))
-    );
-    toast({
-      title: isRTL ? 'تم الرفض' : 'Refusé',
-      description: isRTL ? 'تم رفض الموعد' : 'Le rendez-vous a été refusé',
-    });
-  };
+    // For doctor users: lazily check whether a doctor profile exists on the server before deciding what to render
+    const [doctorExists, setDoctorExists] = useState<boolean | null>(null);
+    const [doctorChecking, setDoctorChecking] = useState(false);
 
+    useEffect(() => {
+      const checkDoctor = async () => {
+        if (!isAuthenticated || user?.role !== 'doctor') return;
+        setDoctorChecking(true);
+        try {
+          const token = localStorage.getItem('auth_token');
+          const res = await fetch('/api/doctors/me', { headers: { Authorization: `Bearer ${token}` } });
+          const result = await res.json();
+          if (res.ok && result.success && result.data) {
+            setDoctorExists(true);
+            // If auth context still lacks doctorId (user logged in earlier), reload to refresh auth state
+            if (!user?.doctorId) {
+              window.location.reload();
+            }
+          } else {
+            setDoctorExists(false);
+          }
+        } catch (err) {
+          console.error('Failed to check doctor profile', err);
+          setDoctorExists(false);
+        } finally {
+          setDoctorChecking(false);
+        }
+      };
+
+      checkDoctor();
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [isAuthenticated, user?.role]);
+
+    // Show a loader while we're checking
+    if (isAuthenticated && user?.role === 'doctor' && (doctorChecking || doctorExists === null)) {
+      return (
+        <div className="min-h-screen flex flex-col">
+          <Header />
+          <main className="flex-1 bg-muted/30 py-8 flex items-center justify-center">
+            <div className="max-w-lg w-full px-4">
+              <Card className="overflow-visible text-center">
+                <CardContent className="py-12">
+                  <div className="text-sm text-muted-foreground">{isRTL ? 'جارٍ التحقق من ملف الطبيب...' : 'Checking doctor profile...'}</div>
+                </CardContent>
+              </Card>
+            </div>
+          </main>
+          <Footer />
+        </div>
+      );
+    }
+
+    if (isAuthenticated && user?.role === 'doctor' && doctorExists === false) {
+      return (
+        <div className="min-h-screen flex flex-col">
+          <Header />
+          <main className="flex-1 bg-muted/30 py-8 flex items-center justify-center">
+            <div className="max-w-lg w-full px-4">
+              <Card className="overflow-visible text-center">
+                <CardContent className="py-12">
+                  <h2 className="text-2xl font-bold mb-2">{isRTL ? 'ملف الطبيب غير موجود' : 'Médecin non trouvé'}</h2>
+                  <p className="text-muted-foreground mb-6">{isRTL ? 'الرجاء إكمال ملفك الطبي لعرض لوحة القيادة' : 'Please complete your doctor profile to view the dashboard'}</p>
+                  <div className="flex items-center justify-center gap-4">
+                    <Button onClick={() => setLocation('/doctor/settings')}>{isRTL ? 'تحديث الملف' : 'Complete profile'}</Button>
+                    <Button variant="outline" onClick={() => setLocation('/') }>
+                      {isRTL ? 'الرئيسية' : 'Home'}
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+          </main>
+          <Footer />
+        </div>
+      );
+    }
+
+    const [appointments, setAppointments] = useState<Array<{id:string, patientName:string, time:string, status:string, reason?:string}>>([]);
+    const [isLoadingAppointments, setIsLoadingAppointments] = useState(true);
+
+    const [stats, setStats] = useState<any>(null);
+    const [isLoadingStats, setIsLoadingStats] = useState(true);
+    const fetchAppointments = async () => {
+      setIsLoadingAppointments(true);
+      try {
+        const token = localStorage.getItem('auth_token');
+        const response = await fetch('/api/appointments', {
+          headers: {
+            'Authorization': `Bearer ${token}`,
+          },
+        });
+        const result = await response.json();
+        if (result.success && result.data) {
+          const mapped = result.data.map((apt: any) => ({
+            id: String(apt.id),
+            patientName: apt.patient?.name || 'Unknown',
+            time: apt.start_time ? `${apt.start_time}${apt.end_time ? ' - ' + apt.end_time : ''}` : '',
+            status: apt.status,
+            reason: apt.notes || '',
+          }));
+          setAppointments(mapped);
+        }
+      } catch (err) {
+        console.error('Failed to fetch doctor appointments', err);
+      } finally {
+        setIsLoadingAppointments(false);
+      }
+    };
+
+    const handleConfirmAppointment = async (id: string) => {
+      try {
+        const token = localStorage.getItem('auth_token');
+        const res = await fetch(`/api/appointments/${id}/status`, {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`,
+          },
+          body: JSON.stringify({ status: 'confirmed' }),
+        });
+        const result = await res.json();
+        if (result.success) {
+          setAppointments((prev) => prev.map((a) => (a.id === id ? { ...a, status: 'confirmed' } : a)));
+          toast({ title: isRTL ? 'تم التأكيد' : 'Confirmé', description: isRTL ? 'تم تأكيد الموعد بنجاح' : 'Le rendez-vous a été confirmé' });
+        } else {
+          toast({ title: isRTL ? 'خطأ' : 'Erreur', description: result.message || 'Failed', variant: 'destructive' });
+        }
+      } catch (err) {
+        console.error(err);
+        toast({ title: isRTL ? 'خطأ' : 'Erreur', description: isRTL ? 'حدث خطأ' : 'An error occurred', variant: 'destructive' });
+      }
+    };
+
+    const handleRejectAppointment = async (id: string) => {
+      try {
+        const token = localStorage.getItem('auth_token');
+        const res = await fetch(`/api/appointments/${id}/status`, {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`,
+          },
+          body: JSON.stringify({ status: 'cancelled' }),
+        });
+        const result = await res.json();
+        if (result.success) {
+          setAppointments((prev) => prev.map((a) => (a.id === id ? { ...a, status: 'cancelled' } : a)));
+          toast({ title: isRTL ? 'تم الرفض' : 'Refusé', description: isRTL ? 'تم رفض الموعد' : 'Le rendez-vous a été refusé' });
+        } else {
+          toast({ title: isRTL ? 'خطأ' : 'Erreur', description: result.message || 'Failed', variant: 'destructive' });
+        }
+      } catch (err) {
+        console.error(err);
+        toast({ title: isRTL ? 'خطأ' : 'Erreur', description: isRTL ? 'حدث خطأ' : 'An error occurred', variant: 'destructive' });
+      }
+    };
+
+    // fetch appointments on mount
+    useEffect(() => {
+      fetchAppointments();
+    }, []);
+
+    // fetch stats once doctor's profile has been confirmed on the server
+    useEffect(() => {
+      if (user?.role === 'doctor' && doctorExists) {
+        fetchStats();
+      }
+    }, [doctorExists, user?.role]);
+    const fetchStats = async () => {
+      setIsLoadingStats(true);
+      try {
+        const token = localStorage.getItem('auth_token');
+        // use consolidated dashboard endpoint (server resolves `me` for the authenticated doctor)
+        const res = await fetch(`/api/doctors/me/dashboard`, {
+          headers: { 'Authorization': `Bearer ${token}` },
+        });
+        const result = await res.json();
+        if (result.success && result.data) {
+          // map to legacy keys expected by UI
+          setStats({
+            total_patients: result.data.patients?.total ?? 0,
+            total_revenue: result.data.earnings?.total ?? 0,
+            daily: result.data.charts?.daily ?? [],
+            recent: result.data.recent ?? [],
+            appointments: result.data.appointments ?? {},
+            raw: result.data,
+          });
+        }
+      } catch (err) {
+        console.error('Failed to fetch stats', err);
+      } finally {
+        setIsLoadingStats(false);
+      }
+    };
   const statusBadge = (status: string) => {
     const config: Record<string, { label: string; className: string }> = {
       confirmed: { 
@@ -130,15 +307,15 @@ export default function DoctorDashboard() {
             />
             <StatCard
               title={t('dashboard.totalPatients')}
-              value="1,234"
+              value={isLoadingStats ? '—' : (stats?.total_patients ?? 0)}
               icon={Users}
-              trend={{ value: 12, isPositive: true }}
+              trend={isLoadingStats ? undefined : { value: Math.max(0, Math.floor((stats?.total_patients || 0) / 10)), isPositive: true }}
             />
             <StatCard
               title={t('dashboard.revenue')}
-              value="45,600 MAD"
+              value={isLoadingStats ? '—' : new Intl.NumberFormat(undefined, { style: 'currency', currency: 'MAD' }).format(stats?.total_revenue ?? 0)}
               icon={DollarSign}
-              trend={{ value: 8, isPositive: true }}
+              trend={isLoadingStats ? undefined : { value: 0, isPositive: true }}
             />
             <StatCard
               title={t('search.rating')}
@@ -148,8 +325,21 @@ export default function DoctorDashboard() {
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            {/* Today's Appointments */}
-            <div className="lg:col-span-2">
+            {/* Chart + Appointments */}
+            <div className="lg:col-span-2 space-y-6">
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-lg">{isRTL ? 'الزيارات خلال آخر 30 يومًا' : 'Appointments - Last 30 days'}</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {isLoadingStats ? (
+                    <div className="text-sm text-muted-foreground">Loading chart...</div>
+                  ) : (
+                    <StatsChart data={stats?.daily || []} />
+                  )}
+                </CardContent>
+              </Card>
+
               <Card className="overflow-visible">
                 <CardHeader className="flex flex-row items-center justify-between gap-4 pb-4">
                   <CardTitle className="text-lg">{t('dashboard.todayAppointments')}</CardTitle>
@@ -159,81 +349,71 @@ export default function DoctorDashboard() {
                 </CardHeader>
                 <CardContent>
                   <div className="space-y-4">
-                    {appointments.map((appointment) => (
-                      <div 
-                        key={appointment.id}
-                        className="flex items-center justify-between gap-4 p-4 rounded-lg border"
-                        data-testid={`appointment-${appointment.id}`}
-                      >
-                        <div className="flex items-center gap-3">
-                          <Avatar className="h-10 w-10">
-                            <AvatarFallback>{appointment.patientName.charAt(0)}</AvatarFallback>
-                          </Avatar>
-                          <div>
-                            <h4 className="font-medium">{appointment.patientName}</h4>
-                            <p className="text-sm text-muted-foreground">{appointment.reason}</p>
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-4 flex-wrap justify-end">
-                          <div className="text-end">
-                            <p className="font-medium">{appointment.time}</p>
-                            {statusBadge(appointment.status)}
-                          </div>
-                          {appointment.status === 'pending' && (
-                            <div className="flex items-center gap-1">
-                              <Button 
-                                size="icon" 
-                                variant="ghost"
-                                onClick={() => handleConfirmAppointment(appointment.id)}
-                                data-testid={`button-confirm-${appointment.id}`}
-                              >
-                                <CheckCircle className="h-5 w-5 text-green-600" />
-                              </Button>
-                              <Button 
-                                size="icon" 
-                                variant="ghost"
-                                onClick={() => handleRejectAppointment(appointment.id)}
-                                data-testid={`button-reject-${appointment.id}`}
-                              >
-                                <XCircle className="h-5 w-5 text-red-600" />
-                              </Button>
+                    {appointments.length === 0 ? (
+                      <div className="text-sm text-muted-foreground">{isRTL ? 'لا مواعيد لليوم' : 'No appointments for today'}</div>
+                    ) : (
+                      appointments.map((appointment) => (
+                        <div 
+                          key={appointment.id}
+                          className="flex items-center justify-between gap-4 p-4 rounded-lg border"
+                          data-testid={`appointment-${appointment.id}`}
+                        >
+                          <div className="flex items-center gap-3">
+                            <Avatar className="h-10 w-10">
+                              <AvatarFallback>{appointment.patientName.charAt(0)}</AvatarFallback>
+                            </Avatar>
+                            <div>
+                              <h4 className="font-medium">{appointment.patientName}</h4>
+                              <p className="text-sm text-muted-foreground">{appointment.reason}</p>
                             </div>
-                          )}
+                          </div>
+                          <div className="flex items-center gap-4 flex-wrap justify-end">
+                            <div className="text-end">
+                              <p className="font-medium">{appointment.time}</p>
+                              {statusBadge(appointment.status)}
+                            </div>
+                          </div>
                         </div>
-                      </div>
-                    ))}
+                      ))
+                    )}
                   </div>
                 </CardContent>
               </Card>
             </div>
 
-            {/* Recent Activity */}
-            <div>
-              <Card className="overflow-visible">
+            {/* Stats / Revenue / Recent Bookings */}
+            <div className="space-y-6">
+              <div className="grid grid-cols-1 gap-4">
+                <StatCard title={t('dashboard.totalPatients')} value={isLoadingStats ? '—' : (stats?.total_patients ?? 0)} icon={Users} />
+                <StatCard title={t('dashboard.revenue')} value={isLoadingStats ? '—' : new Intl.NumberFormat(undefined, { style: 'currency', currency: 'MAD' }).format(stats?.total_revenue ?? 0)} icon={DollarSign} />
+                <div className="grid grid-cols-3 gap-2">
+                  <StatCard title={isRTL ? 'قريب' : 'Upcoming'} value={isLoadingStats ? '—' : (stats?.upcoming_count ?? 0)} icon={Clock} />
+                  <StatCard title={isRTL ? 'معلق' : 'Pending'} value={isLoadingStats ? '—' : (stats?.pending_count ?? 0)} icon={Bell} />
+                  <StatCard title={isRTL ? 'مكتمل' : 'Completed'} value={isLoadingStats ? '—' : (stats?.completed_count ?? 0)} icon={CheckCircle} />
+                </div>
+              </div>
+
+              <Card>
                 <CardHeader>
-                  <CardTitle className="text-lg">{t('dashboard.recentActivity')}</CardTitle>
+                  <CardTitle className="text-lg">{isRTL ? 'أحدث الحجوزات' : 'Recent Bookings'}</CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <div className="space-y-4">
-                    {mockRecentActivity.map((activity) => (
-                      <div key={activity.id} className="flex items-start gap-3">
-                        <div className={`p-2 rounded-full ${
-                          activity.type === 'appointment' ? 'bg-blue-100 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400' :
-                          activity.type === 'review' ? 'bg-amber-100 text-amber-600 dark:bg-amber-900/30 dark:text-amber-400' :
-                          activity.type === 'message' ? 'bg-green-100 text-green-600 dark:bg-green-900/30 dark:text-green-400' :
-                          'bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400'
-                        }`}>
-                          {activity.type === 'appointment' ? <Calendar className="h-4 w-4" /> :
-                           activity.type === 'review' ? <Star className="h-4 w-4" /> :
-                           activity.type === 'message' ? <MessageSquare className="h-4 w-4" /> :
-                           <XCircle className="h-4 w-4" />}
+                  <div className="space-y-3">
+                    {isLoadingStats ? (
+                      <div className="text-sm text-muted-foreground">Loading...</div>
+                    ) : stats?.recent && stats.recent.length > 0 ? (
+                      stats.recent.map((r: any) => (
+                        <div key={r.id} className="flex items-center justify-between">
+                          <div>
+                            <div className="font-medium">{r.patient_name}</div>
+                            <div className="text-xs text-muted-foreground">{r.date} {r.start_time ? `@ ${r.start_time}` : ''}</div>
+                          </div>
+                          <div>{statusBadge(r.status)}</div>
                         </div>
-                        <div className="flex-1">
-                          <p className="text-sm">{activity.text}</p>
-                          <p className="text-xs text-muted-foreground">{activity.time}</p>
-                        </div>
-                      </div>
-                    ))}
+                      ))
+                    ) : (
+                      <div className="text-sm text-muted-foreground">{isRTL ? 'لا توجد حجوزات حديثة' : 'No recent bookings'}</div>
+                    )}
                   </div>
                 </CardContent>
               </Card>

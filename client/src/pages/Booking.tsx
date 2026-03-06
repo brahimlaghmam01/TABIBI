@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useParams, useLocation } from 'wouter';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
@@ -12,23 +12,23 @@ import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Calendar } from '@/components/ui/calendar';
 import { useToast } from '@/hooks/use-toast';
-import { ArrowLeft, ArrowRight, CheckCircle, MapPin, Star } from 'lucide-react';
-import { format } from 'date-fns';
+import { ArrowLeft, ArrowRight, CheckCircle, MapPin, Star, Loader2 } from 'lucide-react';
+import { format, addMinutes } from 'date-fns';
 import { ar, fr } from 'date-fns/locale';
 
-// todo: remove mock functionality
-const mockDoctor = {
-  id: '1',
-  name: 'د. فاطمة الزهراء',
-  specialty: 'أمراض القلب',
-  specialtyKey: 'cardiology',
-  city: 'الدار البيضاء',
-  cityKey: 'casablanca',
-  address: 'شارع محمد الخامس، عمارة 23، الطابق 3',
-  price: 350,
-  rating: 4.9,
-  reviewCount: 156,
-};
+interface DoctorData {
+  id: string;
+  name: string;
+  specialty: string;
+  specialtyKey: string;
+  city: string;
+  cityKey: string;
+  address: string;
+  price: number;
+  rating: number;
+  reviewCount: number;
+  avatar?: string;
+}
 
 const morningSlots = [
   { time: '08:00', available: true },
@@ -54,18 +54,76 @@ const afternoonSlots = [
 
 export default function Booking() {
   const { t, isRTL, language } = useLanguage();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
   const { id } = useParams<{ id: string }>();
   const [, setLocation] = useLocation();
   const { toast } = useToast();
 
+  const [doctor, setDoctor] = useState<DoctorData | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
   const [selectedDate, setSelectedDate] = useState<Date | undefined>(undefined);
   const [selectedTime, setSelectedTime] = useState<string | null>(null);
   const [reason, setReason] = useState('');
   const [step, setStep] = useState(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const doctor = mockDoctor;
+  const [fetchError, setFetchError] = useState<string | null>(null);
+
+  const fetchDoctor = async () => {
+    setIsLoading(true);
+    setFetchError(null);
+    try {
+      const response = await fetch(`/api/doctors/${id}`);
+
+      if (!response.ok) {
+        // Try parse JSON error body
+        try {
+          const err = await response.json();
+          setFetchError(err.message || response.statusText);
+        } catch (e) {
+          setFetchError(response.statusText || 'Failed to fetch doctor');
+        }
+        setDoctor(null);
+        return;
+      }
+
+      const result = await response.json();
+
+      if (result.success && result.data) {
+        const doc = result.data;
+        setDoctor({
+          id: String(doc.id),
+          name: doc.user?.name || 'Unknown',
+          specialty: doc.specialty,
+          specialtyKey: doc.specialty.toLowerCase().replace(/\s+/g, ''),
+          city: doc.city || '',
+          cityKey: (doc.city || '').toLowerCase().replace(/\s+/g, ''),
+          address: doc.address || '',
+          price: parseFloat(doc.price) || 0,
+          rating: parseFloat(doc.rating) || 0,
+          reviewCount: doc.total_reviews || 0,
+          avatar: doc.user?.avatar || undefined,
+        });
+        setFetchError(null);
+      } else {
+        setDoctor(null);
+        setFetchError(result.message || 'Doctor not found');
+      }
+    } catch (error: any) {
+      console.error('Failed to fetch doctor:', error);
+      setDoctor(null);
+      setFetchError(error?.message || 'Network error');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (id) {
+      fetchDoctor();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
 
   const handleConfirmBooking = async () => {
     if (!isAuthenticated) {
@@ -73,7 +131,7 @@ export default function Booking() {
       return;
     }
 
-    if (!selectedDate || !selectedTime) {
+    if (!selectedDate || !selectedTime || !doctor) {
       toast({
         title: isRTL ? 'خطأ' : 'Erreur',
         description: isRTL ? 'يرجى اختيار التاريخ والوقت' : 'Veuillez sélectionner la date et l\'heure',
@@ -82,25 +140,137 @@ export default function Booking() {
       return;
     }
 
+    // Prevent doctors from creating bookings from the client side as well
+    if (user?.role !== 'patient') {
+      toast({
+        title: isRTL ? 'غير مسموح' : 'Non autorisé',
+        description: isRTL ? 'الأطباء لا يمكنهم حجز مواعيد' : 'Doctors cannot create bookings',
+        variant: 'destructive',
+      });
+      return;
+    }
+
     setIsSubmitting(true);
-    
-    // Simulate API call
-    await new Promise((resolve) => setTimeout(resolve, 1500));
-    
-    setIsSubmitting(false);
-    setStep(3);
-    
-    console.log('Booking confirmed:', {
-      doctorId: id,
-      date: selectedDate,
-      time: selectedTime,
-      reason,
-    });
+
+    try {
+      const token = localStorage.getItem('auth_token');
+      const [hoursStr, minutesStr] = (selectedTime || '').split(':');
+      const startHour = Number(hoursStr);
+      const startMin = Number(minutesStr);
+      const startDateTime = new Date(selectedDate as Date);
+      startDateTime.setHours(startHour, startMin, 0, 0);
+      const endDateTime = addMinutes(startDateTime, 30);
+      const start_time = format(startDateTime, 'HH:mm');
+      const end_time = format(endDateTime, 'HH:mm');
+
+      const response = await fetch('/api/appointments', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          doctor_id: Number(doctor.id),
+          appointment_date: format(selectedDate as Date, 'yyyy-MM-dd'),
+          start_time,
+          end_time,
+          notes: reason,
+        }),
+      });
+
+      const result = await response.json();
+
+      if (result.success) {
+        setStep(3);
+      } else {
+        const errMsg = result.errors
+          ? Object.values(result.errors).flat().join(', ')
+          : result.message || (isRTL ? 'فشل في حجز الموعد' : 'Échec de la réservation');
+
+        toast({
+          title: isRTL ? 'خطأ' : 'Erreur',
+          description: errMsg,
+          variant: 'destructive',
+        });
+      }
+    } catch (error) {
+      console.error('Booking error:', error);
+      toast({
+        title: isRTL ? 'خطأ' : 'Erreur',
+        description: isRTL ? 'حدث خطأ أثناء الحجز' : 'Une erreur s\'est produite',
+        variant: 'destructive',
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
-  const formattedDate = selectedDate 
+  const formattedDate = selectedDate
     ? format(selectedDate, 'EEEE, d MMMM yyyy', { locale: language === 'ar' ? ar : fr })
     : '';
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen flex flex-col">
+        <Header />
+        <main className="flex-1 bg-muted/30 py-8 flex items-center justify-center">
+          <Loader2 className="h-12 w-12 animate-spin text-primary" />
+        </main>
+        <Footer />
+      </div>
+    );
+  }
+
+  if (!doctor) {
+    return (
+      <div className="min-h-screen flex flex-col">
+        <Header />
+        <main className="flex-1 bg-muted/30 py-8 flex items-center justify-center">
+          <div className="text-center max-w-lg w-full px-4">
+            <h2 className="text-2xl font-bold mb-2">
+              {isRTL ? 'الطبيب غير موجود' : 'Médecin non trouvé'}
+            </h2>
+            {fetchError && (
+              <p className="text-sm text-destructive mb-4">{fetchError}</p>
+            )}
+            <div className="flex items-center justify-center gap-4">
+              <Button onClick={() => setLocation('/doctors')}>{isRTL ? 'العودة للبحث' : 'Retour à la recherche'}</Button>
+              <Button variant="outline" onClick={fetchDoctor} data-testid="button-retry-doctor">{isRTL ? 'إعادة المحاولة' : 'Réessayer'}</Button>
+            </div>
+          </div>
+        </main>
+        <Footer />
+      </div>
+    );
+  }
+
+  // If a logged in user is a doctor, disallow booking
+  if (isAuthenticated && user?.role === 'doctor') {
+    return (
+      <div className="min-h-screen flex flex-col">
+        <Header />
+        <main className="flex-1 bg-muted/30 py-8 flex items-center justify-center">
+          <div className="max-w-lg w-full px-4">
+            <Card className="overflow-visible text-center">
+              <CardContent className="py-12">
+                <h2 className="text-2xl font-bold mb-2">{isRTL ? 'غير مسموح' : 'Not allowed'}</h2>
+                <p className="text-muted-foreground mb-6">
+                  {isRTL ? 'لا يمكن للأطباء حجز مواعيد. يرجى تسجيل الدخول كـ مريض.' : 'Doctors cannot book appointments. Please log in as a patient.'}
+                </p>
+                <div className="flex items-center justify-center gap-4">
+                  <Button onClick={() => setLocation('/doctor/dashboard')}>{isRTL ? 'لوحة الطبيب' : 'Doctor dashboard'}</Button>
+                  <Button variant="outline" onClick={() => setLocation('/')}>
+                    {isRTL ? 'الرئيسية' : 'Home'}
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        </main>
+        <Footer />
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen flex flex-col">

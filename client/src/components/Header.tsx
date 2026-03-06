@@ -13,21 +13,16 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import LanguageSwitcher from './LanguageSwitcher';
-import { Menu, User, Calendar, MessageSquare, Settings, LogOut, Stethoscope, Heart } from 'lucide-react';
+import { Menu, User, Calendar, MessageSquare, Settings, LogOut, Stethoscope } from 'lucide-react';
+import { navLinks as sharedNavLinks } from '@/lib/navLinks';
 
 export default function Header() {
   const { t, isRTL } = useLanguage();
   const { user, isAuthenticated, logout } = useAuth();
-  const [, setLocation] = useLocation();
+  const [location, setLocation] = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
 
-  const navLinks = [
-    { href: '/', label: t('nav.home') },
-    { href: '/search', label: t('nav.search') },
-    { href: '/doctors', label: t('nav.doctors') },
-    { href: '/about', label: t('nav.about') },
-    { href: '/contact', label: t('nav.contact') },
-  ];
+  const navLinks = sharedNavLinks.map((l) => ({ ...l, label: t(l.key) }));
 
   const handleNavClick = (href: string) => {
     setLocation(href);
@@ -35,26 +30,28 @@ export default function Header() {
   };
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-      <div className="container mx-auto px-4">
-        <div className="flex h-16 items-center justify-between gap-4">
+    <header className="fixed sticky top-0 z-50 w-full backdrop-blur">
+      <div className="container mx-auto px-4 py-4">
+        <div className="flex h-auto items-center justify-between gap-4">
           <Link href="/" className="flex items-center gap-2" data-testid="link-logo">
-            <div className="flex items-center justify-center w-10 h-10 rounded-full bg-primary">
-              <Heart className="h-5 w-5 text-primary-foreground" />
-            </div>
+            <img src="/tabibi-logo.png" alt="TABIBI Logo" className="h-10 w-10" />
             <span className="text-xl font-bold text-primary">طبيبي</span>
           </Link>
 
-          <nav className="hidden md:flex items-center gap-6">
-            {navLinks.map((link) => (
-              <Link
+          <nav className="hidden md:flex items-center gap-3 bg-white/10 dark:bg-white/5 rounded-full p-1 shadow-sm">
+            {navLinks.slice(0, 4).map((link) => (
+              <button
                 key={link.href}
-                href={link.href}
-                className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+                onClick={() => setLocation(link.href)}
+                className={`px-4 py-2 rounded-full font-medium transition-all ${
+                  location === link.href
+                    ? 'bg-white text-slate-900 shadow-md'
+                    : 'text-foreground/80 hover:text-foreground'
+                }`}
                 data-testid={`link-nav-${link.href.replace('/', '') || 'home'}`}
               >
                 {link.label}
-              </Link>
+              </button>
             ))}
           </nav>
 
@@ -131,6 +128,18 @@ export default function Header() {
               </SheetTrigger>
               <SheetContent side={isRTL ? 'right' : 'left'} className="w-80">
                 <nav className="flex flex-col gap-4 mt-8">
+                  {isAuthenticated && user && (
+                    <div className="flex items-center gap-3 p-3 bg-muted/50 rounded-lg mb-2">
+                      <Avatar className="h-10 w-10">
+                        <AvatarImage src={user.avatar} alt={user.name} />
+                        <AvatarFallback>{user.name.charAt(0)}</AvatarFallback>
+                      </Avatar>
+                      <div className="flex flex-col">
+                        <span className="font-medium">{user.name}</span>
+                        <span className="text-xs text-muted-foreground">{user.email}</span>
+                      </div>
+                    </div>
+                  )}
                   {navLinks.map((link) => (
                     <Button
                       key={link.href}
@@ -141,7 +150,30 @@ export default function Header() {
                       {link.label}
                     </Button>
                   ))}
-                  {!isAuthenticated && (
+                  {isAuthenticated && user ? (
+                    <>
+                      <Button variant="ghost" className="justify-start gap-2" onClick={() => handleNavClick('/dashboard')}>
+                        <User className="h-4 w-4" />
+                        {t('nav.dashboard')}
+                      </Button>
+                      <Button variant="ghost" className="justify-start gap-2" onClick={() => handleNavClick('/appointments')}>
+                        <Calendar className="h-4 w-4" />
+                        {t('nav.appointments')}
+                      </Button>
+                      <Button variant="ghost" className="justify-start gap-2" onClick={() => handleNavClick('/messages')}>
+                        <MessageSquare className="h-4 w-4" />
+                        {t('nav.messages')}
+                      </Button>
+                      <Button variant="ghost" className="justify-start gap-2" onClick={() => handleNavClick('/settings')}>
+                        <Settings className="h-4 w-4" />
+                        {t('nav.settings')}
+                      </Button>
+                      <Button variant="outline" className="justify-start gap-2 text-destructive" onClick={() => { logout(); setMobileOpen(false); }}>
+                        <LogOut className="h-4 w-4" />
+                        {t('nav.logout')}
+                      </Button>
+                    </>
+                  ) : (
                     <>
                       <Button variant="outline" onClick={() => handleNavClick('/login')}>
                         {t('nav.login')}

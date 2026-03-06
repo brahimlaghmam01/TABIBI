@@ -7,6 +7,7 @@ import { LanguageProvider } from "@/contexts/LanguageContext";
 import { AuthProvider } from "@/contexts/AuthContext";
 
 import Home from "@/pages/Home";
+import About from "@/pages/About";
 import Search from "@/pages/Search";
 import DoctorProfile from "@/pages/DoctorProfile";
 import Booking from "@/pages/Booking";
@@ -15,15 +16,21 @@ import Register from "@/pages/Register";
 import PatientDashboard from "@/pages/PatientDashboard";
 import DoctorDashboard from "@/pages/DoctorDashboard";
 import DoctorSchedule from "@/pages/DoctorSchedule";
+import Settings from "@/pages/Settings";
 import Messages from "@/pages/Messages";
+import Notifications from "@/pages/Notifications";
 import Subscriptions from "@/pages/Subscriptions";
 import AdminDashboard from "@/pages/AdminDashboard";
+import HomeVisit from "@/pages/HomeVisit";
+import Teleconsultation from "@/pages/Teleconsultation";
+import Prescriptions from "@/pages/Prescriptions";
 import NotFound from "@/pages/not-found";
 
 function Router() {
   return (
     <Switch>
       <Route path="/" component={Home} />
+      <Route path="/about" component={About} />
       <Route path="/search" component={Search} />
       <Route path="/doctors" component={Search} />
       <Route path="/doctor/:id" component={DoctorProfile} />
@@ -35,9 +42,15 @@ function Router() {
       <Route path="/doctor/dashboard" component={DoctorDashboard} />
       <Route path="/doctor/schedule" component={DoctorSchedule} />
       <Route path="/doctor/appointments" component={DoctorDashboard} />
+      <Route path="/settings" component={Settings} />
+      <Route path="/doctor/settings" component={Settings} />
       <Route path="/messages" component={Messages} />
+      <Route path="/notifications" component={Notifications} />
       <Route path="/subscriptions" component={Subscriptions} />
       <Route path="/admin" component={AdminDashboard} />
+      <Route path="/home-visit" component={HomeVisit} />
+      <Route path="/teleconsultation" component={Teleconsultation} />
+      <Route path="/prescriptions" component={Prescriptions} />
       <Route component={NotFound} />
     </Switch>
   );

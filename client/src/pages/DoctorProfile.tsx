@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { useToast } from '@/hooks/use-toast';
 import { useParams, useLocation } from 'wouter';
 import { useLanguage } from '@/contexts/LanguageContext';
 import Header from '@/components/Header';
@@ -9,82 +10,157 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { 
-  Star, 
-  MapPin, 
-  Phone, 
-  Clock, 
-  CheckCircle, 
+import {
+  Star,
+  MapPin,
+  Phone,
+  Clock,
+  CheckCircle,
   Sparkles,
   Calendar,
   MessageSquare,
   Share2,
-  Heart
+  Heart,
+  Loader2
 } from 'lucide-react';
 
-// todo: remove mock functionality
-const mockDoctor = {
-  id: '1',
-  name: 'د. فاطمة الزهراء',
-  specialty: 'أمراض القلب',
-  specialtyKey: 'cardiology',
-  city: 'الدار البيضاء',
-  cityKey: 'casablanca',
-  address: 'شارع محمد الخامس، عمارة 23، الطابق 3',
-  phone: '+212 5 22 12 34 56',
-  price: 350,
-  rating: 4.9,
-  reviewCount: 156,
-  experience: 15,
-  isFeatured: true,
-  isVerified: true,
-  avatar: undefined as string | undefined,
-  bio: 'طبيبة متخصصة في أمراض القلب والأوعية الدموية مع أكثر من 15 سنة من الخبرة. حاصلة على شهادة الدكتوراه من جامعة محمد الخامس بالرباط وتدريب متقدم في مستشفى جورج بومبيدو بباريس.',
-  schedule: {
-    monday: { start: '09:00', end: '17:00' },
-    tuesday: { start: '09:00', end: '17:00' },
-    wednesday: { start: '09:00', end: '13:00' },
-    thursday: { start: '09:00', end: '17:00' },
-    friday: { start: '09:00', end: '17:00' },
-    saturday: { start: '09:00', end: '13:00' },
-    sunday: null,
-  },
-};
+interface DoctorData {
+  id: string;
+  name: string;
+  specialty: string;
+  specialtyKey: string;
+  city: string;
+  cityKey: string;
+  address: string;
+  phone: string;
+  price: number;
+  rating: number;
+  reviewCount: number;
+  experience: number;
+  isFeatured: boolean;
+  isVerified: boolean;
+  avatar?: string;
+  bio: string;
+  schedule: Record<string, { start: string; end: string } | null>;
+}
 
-const mockReviews = [
-  {
-    id: '1',
-    patientName: 'سارة أحمد',
-    rating: 5,
-    comment: 'طبيبة ممتازة ومحترفة جداً. كانت لطيفة جداً وشرحت لي كل شيء بوضوح. أنصح بها بشدة.',
-    date: '15 ديسمبر 2024',
-    helpfulCount: 12,
-  },
-  {
-    id: '2',
-    patientName: 'محمد علي',
-    rating: 5,
-    comment: 'تجربة رائعة. الطبيبة صبورة جداً واستمعت لجميع أسئلتي. العيادة نظيفة ومرتبة.',
-    date: '10 ديسمبر 2024',
-    helpfulCount: 8,
-  },
-  {
-    id: '3',
-    patientName: 'أمينة حسن',
-    rating: 4,
-    comment: 'طبيبة جيدة جداً. كان الانتظار طويلاً قليلاً لكن الاستشارة كانت ممتازة.',
-    date: '5 ديسمبر 2024',
-    helpfulCount: 5,
-  },
-];
+interface ReviewData {
+  id: string;
+  patientName: string;
+  rating: number;
+  comment: string;
+  date: string;
+  helpfulCount: number;
+}
 
 export default function DoctorProfile() {
   const { t, isRTL } = useLanguage();
   const { id } = useParams<{ id: string }>();
   const [, setLocation] = useLocation();
   const [isFavorite, setIsFavorite] = useState(false);
+  const [doctor, setDoctor] = useState<DoctorData | null>(null);
+  const [reviews, setReviews] = useState<ReviewData[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const { toast } = useToast();
 
-  const doctor = mockDoctor; // In real app, fetch by id
+  useEffect(() => {
+    const fetchDoctor = async () => {
+      setIsLoading(true);
+      try {
+        let response: Response;
+        const token = localStorage.getItem('auth_token');
+
+        // Support viewing the current authenticated doctor's profile via /doctor/profile or /doctor/me
+        let url = '';
+        if (id === 'profile' || id === 'me') {
+          if (!token) {
+            // Not authenticated; redirect to login for consistency
+            setIsLoading(false);
+            setDoctor(null);
+            setLocation('/login');
+            return;
+          }
+          url = '/api/doctors/me';
+          response = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+        } else {
+          url = `/api/doctors/${id}`;
+          response = await fetch(url);
+        }
+
+        console.debug('[DoctorProfile] fetchDoctor requesting URL:', url, 'tokenPresent:', !!token);
+
+        const contentType = response.headers.get('content-type') || '';
+        let result: any = null;
+        if (contentType.includes('application/json')) {
+          result = await response.json();
+        } else {
+          const text = await response.text();
+          console.error('Unexpected non-JSON response when fetching doctor', { status: response.status, body: text });
+          toast({ title: isRTL ? 'خطأ' : 'Error', description: isRTL ? 'حدث خطأ أثناء تحميل ملف الطبيب' : 'Unexpected server response while loading doctor profile', variant: 'destructive' });
+          throw new Error('Invalid server response');
+        }
+
+        if (result && result.success && result.data) {
+          const doc = result.data;
+          setDoctor({
+            id: String(doc.id),
+            name: doc.user?.name || 'Unknown',
+            specialty: doc.specialty,
+            specialtyKey: doc.specialty.toLowerCase().replace(/\s+/g, ''),
+            city: doc.city || '',
+            cityKey: (doc.city || '').toLowerCase().replace(/\s+/g, ''),
+            address: doc.address || '',
+            phone: doc.user?.phone || '',
+            price: parseFloat(doc.price) || 0,
+            rating: parseFloat(doc.rating) || 0,
+            reviewCount: doc.total_reviews || 0,
+            experience: doc.experience_years || 0,
+            isFeatured: doc.is_featured,
+            isVerified: doc.is_verified,
+            avatar: doc.user?.avatar || undefined,
+            bio: isRTL ? doc.bio : (doc.bio_fr || doc.bio),
+            schedule: doc.schedules?.reduce((acc: Record<string, { start: string; end: string } | null>, s: { day_of_week: string; start_time: string; end_time: string }) => {
+              acc[s.day_of_week.toLowerCase()] = { start: s.start_time, end: s.end_time };
+              return acc;
+            }, {
+              monday: null, tuesday: null, wednesday: null, thursday: null,
+              friday: null, saturday: null, sunday: null
+            }) || {}
+          });
+
+          // Fetch reviews
+          const reviewsResponse = await fetch(`/api/doctors/${id}/reviews`);
+          const reviewsContentType = reviewsResponse.headers.get('content-type') || '';
+          let reviewsResult: any = null;
+          if (reviewsContentType.includes('application/json')) {
+            reviewsResult = await reviewsResponse.json();
+          } else {
+            const text = await reviewsResponse.text();
+            console.error('Unexpected non-JSON response when fetching reviews', { status: reviewsResponse.status, body: text });
+            reviewsResult = null;
+          }
+          if (reviewsResult && reviewsResult.success && reviewsResult.data) {
+            setReviews(reviewsResult.data.map((r: { id: number; user?: { name: string }; rating: number; comment: string; created_at: string }) => ({
+              id: String(r.id),
+              patientName: r.user?.name || 'Anonymous',
+              rating: r.rating,
+              comment: r.comment,
+              date: new Date(r.created_at).toLocaleDateString(isRTL ? 'ar-MA' : 'fr-FR'),
+              helpfulCount: 0
+            })));
+          }
+        }
+      } catch (error) {
+        console.error('Failed to fetch doctor:', error);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    if (id) {
+      fetchDoctor();
+    }
+  }, [id, isRTL]);
 
   const days = [
     { key: 'monday', label: t('day.monday') },
@@ -96,10 +172,41 @@ export default function DoctorProfile() {
     { key: 'sunday', label: t('day.sunday') },
   ];
 
+  if (isLoading) {
+    return (
+      <div className="min-h-screen flex flex-col">
+        <Header />
+        <main className="flex-1 bg-muted/30 py-8 flex items-center justify-center">
+          <Loader2 className="h-12 w-12 animate-spin text-primary" />
+        </main>
+        <Footer />
+      </div>
+    );
+  }
+
+  if (!doctor) {
+    return (
+      <div className="min-h-screen flex flex-col">
+        <Header />
+        <main className="flex-1 bg-muted/30 py-8 flex items-center justify-center">
+          <div className="text-center">
+            <h2 className="text-2xl font-bold mb-2">
+              {isRTL ? 'الطبيب غير موجود' : 'Médecin non trouvé'}
+            </h2>
+            <Button onClick={() => setLocation('/doctors')}>
+              {isRTL ? 'العودة للبحث' : 'Retour à la recherche'}
+            </Button>
+          </div>
+        </main>
+        <Footer />
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen flex flex-col">
       <Header />
-      
+
       <main className="flex-1 bg-muted/30 py-8">
         <div className="container mx-auto px-4">
           {/* Doctor Header */}
@@ -214,9 +321,15 @@ export default function DoctorProfile() {
                 </TabsContent>
                 <TabsContent value="reviews">
                   <div className="space-y-4">
-                    {mockReviews.map((review) => (
-                      <ReviewCard key={review.id} {...review} />
-                    ))}
+                    {reviews.length > 0 ? (
+                      reviews.map((review) => (
+                        <ReviewCard key={review.id} {...review} />
+                      ))
+                    ) : (
+                      <div className="text-center py-8 text-muted-foreground">
+                        {isRTL ? 'لا توجد تقييمات بعد' : 'Aucun avis pour le moment'}
+                      </div>
+                    )}
                   </div>
                 </TabsContent>
               </Tabs>

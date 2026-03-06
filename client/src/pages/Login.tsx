@@ -22,11 +22,11 @@ export default function Login() {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [activeTab, setActiveTab] = useState<UserRole>('patient');
+  const [activeTab, setActiveTab] = useState<'patient' | 'doctor' | 'admin'>('patient');
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    
+
     if (!email || !password) {
       toast({
         title: isRTL ? 'خطأ' : 'Erreur',
@@ -37,26 +37,31 @@ export default function Login() {
     }
 
     setIsLoading(true);
-    
-    // Simulate API call
-    await new Promise((resolve) => setTimeout(resolve, 1000));
-    
-    login(email, password, activeTab);
-    
-    setIsLoading(false);
-    
-    toast({
-      title: isRTL ? 'تم تسجيل الدخول' : 'Connexion réussie',
-      description: isRTL ? 'مرحباً بك!' : 'Bienvenue!',
-    });
 
-    // Redirect based on role
-    if (activeTab === 'admin') {
-      setLocation('/admin');
-    } else if (activeTab === 'doctor') {
-      setLocation('/doctor/dashboard');
+    const result = await login(email, password);
+
+    setIsLoading(false);
+
+    if (result.success) {
+      toast({
+        title: isRTL ? 'تم تسجيل الدخول' : 'Connexion réussie',
+        description: isRTL ? 'مرحباً بك!' : 'Bienvenue!',
+      });
+
+      // Redirect based on selected tab (role)
+      if (activeTab === 'admin') {
+        setLocation('/admin');
+      } else if (activeTab === 'doctor') {
+        setLocation('/doctor/dashboard');
+      } else {
+        setLocation('/dashboard');
+      }
     } else {
-      setLocation('/dashboard');
+      toast({
+        title: isRTL ? 'خطأ' : 'Erreur',
+        description: result.error || (isRTL ? 'فشل تسجيل الدخول' : 'Échec de la connexion'),
+        variant: 'destructive',
+      });
     }
   };
 

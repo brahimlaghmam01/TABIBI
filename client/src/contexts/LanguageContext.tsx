@@ -16,6 +16,8 @@ const translations: Translations = {
   'nav.doctors': { ar: 'الأطباء', fr: 'Médecins' },
   'nav.about': { ar: 'من نحن', fr: 'À propos' },
   'nav.contact': { ar: 'اتصل بنا', fr: 'Contact' },
+  'nav.homeVisit': { ar: 'طبيب في المنزل', fr: 'Médecin à domicile' },
+  'nav.teleconsultation': { ar: 'استشارة عن بعد', fr: 'Téléconsultation' },
   'nav.login': { ar: 'تسجيل الدخول', fr: 'Connexion' },
   'nav.register': { ar: 'إنشاء حساب', fr: 'Inscription' },
   'nav.logout': { ar: 'تسجيل الخروج', fr: 'Déconnexion' },
@@ -35,6 +37,14 @@ const translations: Translations = {
   'hero.title': { ar: 'احجز موعدك الطبي بسهولة', fr: 'Réservez votre rendez-vous médical facilement' },
   'hero.subtitle': { ar: 'ابحث عن أفضل الأطباء في المغرب واحجز موعدك في دقائق', fr: 'Trouvez les meilleurs médecins au Maroc et prenez rendez-vous en quelques minutes' },
   'hero.searchPlaceholder': { ar: 'ابحث عن طبيب أو تخصص...', fr: 'Rechercher un médecin ou une spécialité...' },
+  'hero.findDoctors': { ar: 'ابحث عن طبيب', fr: 'Trouver un médecin' },
+  'hero.getStarted': { ar: 'ابدأ الآن', fr: 'Commencer' },
+  'hero.verifiedDoctors': { ar: 'أطباء موثقون', fr: 'Médecins Vérifiés' },
+  'hero.verifiedDoctorsDesc': { ar: 'متخصصون في مجال الرعاية الصحية', fr: 'Professionnels de la santé' },
+  'hero.specialties': { ar: 'تخصصات طبية', fr: 'Spécialités' },
+  'hero.specialtiesDesc': { ar: 'تغطية شاملة لجميع المجالات الطبية', fr: 'Couverture de tous les domaines médicaux' },
+  'hero.available': { ar: 'متوفر دائماً', fr: 'Disponible' },
+  'hero.availableDesc': { ar: 'دعم على مدار الساعة', fr: 'Support 24/7' },
 
   // Search
   'search.city': { ar: 'المدينة', fr: 'Ville' },

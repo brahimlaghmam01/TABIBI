@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useLocation } from 'wouter';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
@@ -10,12 +10,12 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Calendar, Clock, CheckCircle, XCircle, Search, Settings, Bell } from 'lucide-react';
+import { Calendar, Clock, CheckCircle, XCircle, Search, Settings, Bell, Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 
 type AppointmentStatus = 'pending' | 'confirmed' | 'completed' | 'cancelled';
 
-interface MockAppointment {
+interface Appointment {
   id: string;
   doctorName: string;
   specialty: string;
@@ -23,46 +23,72 @@ interface MockAppointment {
   time: string;
   location: string;
   status: AppointmentStatus;
+  reason?: string;
 }
-
-// todo: remove mock functionality
-const mockAppointments: MockAppointment[] = [
-  {
-    id: '1',
-    doctorName: 'د. فاطمة الزهراء',
-    specialty: 'أمراض القلب',
-    date: '2024-12-18',
-    time: '10:30',
-    location: 'شارع محمد الخامس، الدار البيضاء',
-    status: 'confirmed',
-  },
-  {
-    id: '2',
-    doctorName: 'د. أحمد بنعلي',
-    specialty: 'طب الأطفال',
-    date: '2024-12-20',
-    time: '14:00',
-    location: 'شارع الحسن الثاني، الرباط',
-    status: 'pending',
-  },
-  {
-    id: '3',
-    doctorName: 'د. ليلى العلوي',
-    specialty: 'الأمراض الجلدية',
-    date: '2024-11-15',
-    time: '09:00',
-    location: 'شارع فيكتور هوغو، مراكش',
-    status: 'completed',
-  },
-];
 
 export default function PatientDashboard() {
   const { t, isRTL } = useLanguage();
-  const { user } = useAuth();
+  const { user, isAuthenticated } = useAuth();
   const [, setLocation] = useLocation();
   const { toast } = useToast();
-  
-  const [appointments, setAppointments] = useState(mockAppointments);
+
+  const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      setLocation('/login');
+      return;
+    }
+
+    // Redirect doctors to their dashboard
+    if (user?.role === 'doctor') {
+      setLocation('/doctor/dashboard');
+      return;
+    }
+
+    const fetchAppointments = async () => {
+      setIsLoading(true);
+      try {
+        const token = localStorage.getItem('auth_token');
+        const response = await fetch('/api/appointments', {
+          headers: {
+            'Authorization': `Bearer ${token}`,
+          },
+        });
+        const result = await response.json();
+
+        if (result.success && result.data) {
+          const mappedAppointments: Appointment[] = result.data.map((apt: {
+            id: number;
+            doctor?: { user?: { name: string }; specialty: string; city: string };
+            appointment_date: string;
+            start_time?: string;
+            end_time?: string;
+            notes?: string;
+            status: string;
+          }) => ({
+            id: String(apt.id),
+            doctorName: apt.doctor?.user?.name || 'Unknown',
+            specialty: apt.doctor?.specialty || '',
+            date: apt.appointment_date,
+            time: apt.start_time ? `${apt.start_time}${apt.end_time ? ' - ' + apt.end_time : ''}` : '',
+            location: apt.doctor?.city || '',
+            status: apt.status as AppointmentStatus,
+            // re-use notes as reason shown in patient dashboard
+            reason: apt.notes || '',
+          }));
+          setAppointments(mappedAppointments);
+        }
+      } catch (error) {
+        console.error('Failed to fetch appointments:', error);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    fetchAppointments();
+  }, [isAuthenticated, setLocation]);
 
   const upcomingAppointments = appointments.filter(
     (a) => a.status === 'confirmed' || a.status === 'pending'
@@ -71,15 +97,55 @@ export default function PatientDashboard() {
     (a) => a.status === 'completed' || a.status === 'cancelled'
   );
 
-  const handleCancelAppointment = (id: string) => {
-    setAppointments((prev) =>
-      prev.map((a) => (a.id === id ? { ...a, status: 'cancelled' as const } : a))
-    );
-    toast({
-      title: isRTL ? 'تم إلغاء الموعد' : 'Rendez-vous annulé',
-      description: isRTL ? 'تم إلغاء الموعد بنجاح' : 'Le rendez-vous a été annulé avec succès',
-    });
+  const handleCancelAppointment = async (id: string) => {
+    try {
+      const token = localStorage.getItem('auth_token');
+      const response = await fetch(`/api/appointments/${id}/status`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`,
+        },
+        body: JSON.stringify({ status: 'cancelled' }),
+      });
+      const result = await response.json();
+
+      if (result.success) {
+        setAppointments((prev) =>
+          prev.map((a) => (a.id === id ? { ...a, status: 'cancelled' as const } : a))
+        );
+        toast({
+          title: isRTL ? 'تم إلغاء الموعد' : 'Rendez-vous annulé',
+          description: isRTL ? 'تم إلغاء الموعد بنجاح' : 'Le rendez-vous a été annulé avec succès',
+        });
+      } else {
+        toast({
+          title: isRTL ? 'خطأ' : 'Erreur',
+          description: result.message || (isRTL ? 'فشل في إلغاء الموعد' : 'Échec de l\'annulation'),
+          variant: 'destructive',
+        });
+      }
+    } catch (error) {
+      console.error('Cancel appointment error:', error);
+      toast({
+        title: isRTL ? 'خطأ' : 'Erreur',
+        description: isRTL ? 'حدث خطأ أثناء الإلغاء' : 'Une erreur s\'est produite',
+        variant: 'destructive',
+      });
+    }
   };
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen flex flex-col">
+        <Header />
+        <main className="flex-1 bg-muted/30 py-8 flex items-center justify-center">
+          <Loader2 className="h-12 w-12 animate-spin text-primary" />
+        </main>
+        <Footer />
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen flex flex-col">

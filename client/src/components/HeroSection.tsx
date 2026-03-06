@@ -50,23 +50,83 @@ export default function HeroSection() {
   };
 
   return (
-    <section className="relative min-h-[500px] md:min-h-[600px] flex items-center justify-center overflow-hidden">
-      <div 
-        className="absolute inset-0 bg-gradient-to-br from-primary/90 via-primary/80 to-primary/70"
-        style={{
-          backgroundImage: `url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='0.05'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E")`,
-        }}
-      />
-      
-      <div className="relative z-10 container mx-auto px-4 text-center">
-        <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold text-white mb-6" data-testid="text-hero-title">
-          {t('hero.title')}
-        </h1>
-        <p className="text-lg md:text-xl text-white/90 mb-10 max-w-2xl mx-auto" data-testid="text-hero-subtitle">
-          {t('hero.subtitle')}
-        </p>
+    <section className="relative min-h-[560px] md:min-h-[680px] overflow-hidden">
+      {/* Background gradient + subtle texture */}
+      <div className="absolute inset-0 bg-gradient-to-br from-slate-800 via-teal-700 to-emerald-500 opacity-95" />
+      <div className="absolute -right-24 top-0 w-[480px] h-[480px] rounded-full bg-gradient-to-tr from-white/6 to-white/2 blur-3xl opacity-30 transform rotate-12" />
 
-        <div className="bg-white dark:bg-card rounded-lg p-4 md:p-6 shadow-xl max-w-4xl mx-auto">
+      <div className="relative z-10 container mx-auto px-6 py-16">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+          {/* Left content */}
+          <div className="lg:col-span-7 text-left text-white">
+            <h1 className="text-[48px] md:text-[72px] lg:text-[84px] leading-tight font-extrabold tracking-tight mb-6">
+              {t('hero.title') || 'Find Your Perfect Doctor'}
+            </h1>
+
+            <p className="max-w-2xl text-lg md:text-xl text-white/90 mb-8">
+              {t('hero.subtitle') || 'Connect with qualified healthcare professionals in your area. Book appointments, consult online, and manage your health journey with ease.'}
+            </p>
+
+            <div className="flex items-center gap-4 mb-12">
+              <Button 
+                size="lg"
+                className="bg-white text-slate-900 font-semibold px-6 py-3 rounded-full shadow-lg hover:bg-white/90"
+                onClick={() => setLocation('/search')}
+              >
+                {t('hero.findDoctors')}
+              </Button>
+              <Button 
+                size="lg"
+                variant="outline"
+                className="border border-white/30 text-white px-6 py-3 rounded-full hover:bg-white/10"
+                onClick={() => setLocation('/register')}
+              >
+                {t('hero.getStarted')}
+              </Button>
+            </div>
+
+            {/* Feature cards */}
+            <div className="flex flex-col md:flex-row gap-4 items-start">
+              <div className="bg-white/6 rounded-2xl p-4 w-full md:w-48 shadow-lg">
+                <div className="text-3xl font-bold text-teal-200 mb-2">5000+</div>
+                <div className="text-sm text-white/90 font-semibold mb-1">{t('hero.verifiedDoctors')}</div>
+                <div className="text-xs text-white/70">{t('hero.verifiedDoctorsDesc')}</div>
+              </div>
+
+              <div className="bg-white/6 rounded-2xl p-4 w-full md:w-48 shadow-lg">
+                <div className="text-3xl font-bold text-teal-200 mb-2">50+</div>
+                <div className="text-sm text-white/90 font-semibold mb-1">{t('hero.specialties')}</div>
+                <div className="text-xs text-white/70">{t('hero.specialtiesDesc')}</div>
+              </div>
+
+              <div className="bg-white/6 rounded-2xl p-4 w-full md:w-48 shadow-lg hidden md:block">
+                <div className="text-3xl font-bold text-teal-200 mb-2">24/7</div>
+                <div className="text-sm text-white/90 font-semibold mb-1">{t('hero.available')}</div>
+                <div className="text-xs text-white/70">{t('hero.availableDesc')}</div>
+              </div>
+            </div>
+          </div>
+
+          {/* Right image */}
+          <div className="lg:col-span-5 flex items-center justify-center lg:justify-end">
+            <div className="relative w-[360px] h-[520px] lg:w-[460px] lg:h-[640px]">
+              <div className="absolute inset-0 rounded-[40px] overflow-hidden shadow-2xl ring-1 ring-white/10">
+                <img
+                  src="https://hips.hearstapps.com/hmg-prod/images/portrait-of-a-happy-young-doctor-in-his-clinic-royalty-free-image-1661432441.jpg?crop=0.66698xw:1xh;center,top&resize=640:*"
+                  alt="Female doctor"
+                  className="w-full h-full object-cover brightness-110"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/30 via-transparent to-transparent" />
+              </div>
+
+              <div className="absolute -left-10 -bottom-8 w-36 h-36 rounded-full bg-gradient-to-tr from-pink-400 to-yellow-300 opacity-80 blur-sm" />
+              <div className="absolute -right-8 top-8 w-24 h-24 rounded-full bg-gradient-to-tr from-cyan-300 to-blue-500 opacity-70 blur-sm" />
+            </div>
+          </div>
+        </div>
+
+        {/* Search card preserved below hero */}
+        <div className="mt-12 bg-white dark:bg-card rounded-lg p-4 md:p-6 shadow-xl max-w-4xl mx-auto">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="relative">
               <MapPin className={`absolute top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground ${isRTL ? 'right-3' : 'left-3'}`} />
@@ -109,25 +169,6 @@ export default function HeroSection() {
               <Search className="h-5 w-5" />
               {t('search.button')}
             </Button>
-          </div>
-        </div>
-
-        <div className="mt-12 flex flex-wrap items-center justify-center gap-8 text-white/80">
-          <div className="text-center" data-testid="stat-doctors">
-            <div className="text-3xl md:text-4xl font-bold text-white">+5000</div>
-            <div className="text-sm">{isRTL ? 'طبيب مسجل' : 'Médecins inscrits'}</div>
-          </div>
-          <div className="text-center" data-testid="stat-patients">
-            <div className="text-3xl md:text-4xl font-bold text-white">+100K</div>
-            <div className="text-sm">{isRTL ? 'مريض راضي' : 'Patients satisfaits'}</div>
-          </div>
-          <div className="text-center" data-testid="stat-cities">
-            <div className="text-3xl md:text-4xl font-bold text-white">50+</div>
-            <div className="text-sm">{isRTL ? 'مدينة' : 'Villes'}</div>
-          </div>
-          <div className="text-center" data-testid="stat-appointments">
-            <div className="text-3xl md:text-4xl font-bold text-white">+500K</div>
-            <div className="text-sm">{isRTL ? 'موعد تم حجزه' : 'Rendez-vous réservés'}</div>
           </div>
         </div>
       </div>
