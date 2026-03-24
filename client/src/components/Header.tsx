@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link, useLocation } from 'wouter';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
@@ -13,7 +13,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import LanguageSwitcher from './LanguageSwitcher';
-import { Menu, User, Calendar, MessageSquare, Settings, LogOut, Stethoscope } from 'lucide-react';
+import { Menu, User, Calendar, MessageSquare, Settings, LogOut, Stethoscope, Bell } from 'lucide-react';
 import { navLinks as sharedNavLinks } from '@/lib/navLinks';
 
 export default function Header() {
@@ -21,6 +21,32 @@ export default function Header() {
   const { user, isAuthenticated, logout } = useAuth();
   const [location, setLocation] = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      setUnreadCount(0);
+      return;
+    }
+    const fetchUnread = async () => {
+      try {
+        const token = localStorage.getItem('auth_token');
+        const res = await fetch('/api/notifications', {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        const result = await res.json();
+        if (result.success && result.data) {
+          const items: any[] = result.data.data || result.data;
+          setUnreadCount(items.filter((n: any) => !n.is_read).length);
+        }
+      } catch {
+        // ignore
+      }
+    };
+    fetchUnread();
+    const interval = setInterval(fetchUnread, 60000); // refresh every minute
+    return () => clearInterval(interval);
+  }, [isAuthenticated, location]); // re-fetch when navigating away from /notifications
 
   const navLinks = sharedNavLinks.map((l) => ({ ...l, label: t(l.key) }));
 
@@ -57,7 +83,26 @@ export default function Header() {
 
           <div className="flex items-center gap-2">
             <LanguageSwitcher />
-            
+
+            {/* Notification Bell — only shown when logged in */}
+            {isAuthenticated && user && (
+              <Button
+                variant="ghost"
+                size="icon"
+                className="relative"
+                onClick={() => setLocation('/notifications')}
+                data-testid="button-notifications"
+                title={t('nav.notifications')}
+              >
+                <Bell className="h-5 w-5" />
+                {unreadCount > 0 && (
+                  <span className="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-destructive text-[10px] font-bold text-destructive-foreground">
+                    {unreadCount > 9 ? '9+' : unreadCount}
+                  </span>
+                )}
+              </Button>
+            )}
+
             {isAuthenticated && user ? (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
@@ -91,6 +136,17 @@ export default function Header() {
                   <DropdownMenuItem onClick={() => setLocation('/messages')} data-testid="menu-messages">
                     <MessageSquare className={`h-4 w-4 ${isRTL ? 'ml-2' : 'mr-2'}`} />
                     {t('nav.messages')}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setLocation('/notifications')} data-testid="menu-notifications" className="flex items-center justify-between">
+                    <span className="flex items-center">
+                      <Bell className={`h-4 w-4 ${isRTL ? 'ml-2' : 'mr-2'}`} />
+                      {t('nav.notifications')}
+                    </span>
+                    {unreadCount > 0 && (
+                      <span className="flex h-5 w-5 items-center justify-center rounded-full bg-destructive text-[10px] font-bold text-destructive-foreground">
+                        {unreadCount > 9 ? '9+' : unreadCount}
+                      </span>
+                    )}
                   </DropdownMenuItem>
                   {user.role === 'doctor' && (
                     <DropdownMenuItem onClick={() => setLocation('/doctor/schedule')} data-testid="menu-schedule">
@@ -163,6 +219,22 @@ export default function Header() {
                       <Button variant="ghost" className="justify-start gap-2" onClick={() => handleNavClick('/messages')}>
                         <MessageSquare className="h-4 w-4" />
                         {t('nav.messages')}
+                      </Button>
+                      <Button variant="ghost" className="justify-start gap-2 w-full" onClick={() => handleNavClick('/notifications')}>
+                        <span className="relative flex items-center gap-2">
+                          <Bell className="h-4 w-4" />
+                          {unreadCount > 0 && (
+                            <span className="absolute -top-1 -left-1 flex h-4 w-4 items-center justify-center rounded-full bg-destructive text-[9px] font-bold text-destructive-foreground">
+                              {unreadCount > 9 ? '9+' : unreadCount}
+                            </span>
+                          )}
+                        </span>
+                        {t('nav.notifications')}
+                        {unreadCount > 0 && (
+                          <span className="ml-auto flex h-5 w-5 items-center justify-center rounded-full bg-destructive text-[10px] font-bold text-destructive-foreground">
+                            {unreadCount > 9 ? '9+' : unreadCount}
+                          </span>
+                        )}
                       </Button>
                       <Button variant="ghost" className="justify-start gap-2" onClick={() => handleNavClick('/settings')}>
                         <Settings className="h-4 w-4" />

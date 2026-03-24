@@ -54,12 +54,12 @@ export default function Messages() {
         if (result.success && result.data) {
           const mappedConversations: Conversation[] = result.data.map((conv: {
             id: number;
-            other_user?: { name: string };
+            name: string;
             last_message?: { content: string; created_at: string };
             unread_count: number;
           }) => ({
             id: String(conv.id),
-            name: conv.other_user?.name || 'Unknown',
+            name: conv.name || 'Unknown',
             lastMessage: conv.last_message?.content || '',
             timestamp: conv.last_message?.created_at
               ? new Date(conv.last_message.created_at).toLocaleTimeString(isRTL ? 'ar-MA' : 'fr-FR', { hour: '2-digit', minute: '2-digit' })
@@ -114,7 +114,7 @@ export default function Messages() {
             'Authorization': `Bearer ${token}`,
           },
           body: JSON.stringify({
-            conversation_id: selectedConversation,
+            receiver_id: selectedConversation,
             content,
           }),
         });
@@ -134,7 +134,7 @@ export default function Messages() {
     if (!allMessages[id]) {
       try {
         const token = localStorage.getItem('auth_token');
-        const response = await fetch(`/api/messages/conversations/${id}`, {
+        const response = await fetch(`/api/messages/${id}`, {
           headers: {
             'Authorization': `Bearer ${token}`,
           },

@@ -4,12 +4,11 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
-import DoctorCard from '@/components/DoctorCard';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Calendar } from '@/components/ui/calendar';
 import {
   Select,
@@ -24,11 +23,10 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
 import { 
-  Home, MapPin, Clock, Search, Filter, Loader2, 
+  Home, MapPin, Search, Filter, Loader2,
   CheckCircle, AlertCircle 
 } from 'lucide-react';
 import { format } from 'date-fns';
@@ -51,7 +49,7 @@ const moroccanCities = [
 ];
 
 export default function HomeVisit() {
-  const { t, isRTL, language } = useLanguage();
+  const { isRTL, language } = useLanguage();
   const { isAuthenticated } = useAuth();
   const [, setLocation] = useLocation();
   const { toast } = useToast();
@@ -61,9 +59,9 @@ export default function HomeVisit() {
   const [selectedDoctor, setSelectedDoctor] = useState<HomeVisitDoctor | null>(null);
   const [showBookingDialog, setShowBookingDialog] = useState(false);
 
-  // Search filters
-  const [city, setCity] = useState('');
-  const [specialty, setSpecialty] = useState('');
+  // Search filters – 'all' is used as the "no filter" sentinel (empty string breaks Radix UI Select)
+  const [city, setCity] = useState('all');
+  const [specialty, setSpecialty] = useState('all');
 
   // Booking form
   const [bookingCity, setBookingCity] = useState('');
@@ -81,17 +79,19 @@ export default function HomeVisit() {
     setIsLoading(true);
     try {
       const params = new URLSearchParams();
-      if (city) params.append('city', city);
-      if (specialty) params.append('specialty', specialty);
+      if (city && city !== 'all') params.append('city', city);
+      if (specialty && specialty !== 'all') params.append('specialty', specialty);
       
       const response = await fetch(`/api/doctors/home-visit?${params.toString()}`);
       const result = await response.json();
       
       if (result.success) {
-        setDoctors(result.data.map((doc: HomeVisitDoctor) => ({
+        setDoctors((result.data || []).map((doc: HomeVisitDoctor) => ({
           ...doc,
           id: String(doc.id),
         })));
+      } else {
+        setDoctors([]);
       }
     } catch (error) {
       console.error('Failed to fetch doctors:', error);
@@ -146,7 +146,7 @@ export default function HomeVisit() {
           description: isRTL ? 'سيتم الرد على طلبك قريباً' : 'Votre demande sera traitée bientôt',
         });
         setShowBookingDialog(false);
-        setLocation('/patient/home-visits');
+        setLocation('/dashboard');
       } else {
         toast({
           title: isRTL ? 'خطأ' : 'Erreur',
@@ -203,7 +203,7 @@ export default function HomeVisit() {
                     <SelectValue placeholder={isRTL ? 'اختر المدينة' : 'Choisir la ville'} />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="">{isRTL ? 'الكل' : 'Tous'}</SelectItem>
+                    <SelectItem value="all">{isRTL ? 'الكل' : 'Tous'}</SelectItem>
                     {moroccanCities.map((c) => (
                       <SelectItem key={c} value={c}>{c}</SelectItem>
                     ))}
@@ -217,7 +217,7 @@ export default function HomeVisit() {
                     <SelectValue placeholder={isRTL ? 'اختر التخصص' : 'Choisir la spécialité'} />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="">{isRTL ? 'الكل' : 'Tous'}</SelectItem>
+                    <SelectItem value="all">{isRTL ? 'الكل' : 'Tous'}</SelectItem>
                     <SelectItem value="طب عام">{isRTL ? 'طب عام' : 'Médecine générale'}</SelectItem>
                     <SelectItem value="طب الأطفال">{isRTL ? 'طب الأطفال' : 'Pédiatrie'}</SelectItem>
                     <SelectItem value="طب القلب">{isRTL ? 'طب القلب' : 'Cardiologie'}</SelectItem>

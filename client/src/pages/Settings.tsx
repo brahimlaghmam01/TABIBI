@@ -75,8 +75,22 @@ export default function Settings() {
     setIsLoading(true);
     try {
       const token = localStorage.getItem('auth_token');
+      const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` };
 
-      // Save doctor profile if user is doctor
+      // --- 1. Always save core user info (name, phone) ---
+      const userRes = await fetch('/api/auth/profile', {
+        method: 'PATCH',
+        headers,
+        body: JSON.stringify({ name: form.name, phone: form.phone }),
+      });
+      const userResult = await userRes.json();
+      if (!userRes.ok || !userResult.success) {
+        toast({ title: isRTL ? 'خطأ' : 'Erreur', description: userResult.message || 'Failed to update account', variant: 'destructive' });
+        setIsLoading(false);
+        return;
+      }
+
+      // --- 2. If doctor, also save the doctor-specific fields ---
       if (user?.role === 'doctor') {
         const payload: any = {
           specialty: form.specialty,
@@ -90,23 +104,19 @@ export default function Settings() {
         const endpoint = doctor?.id ? `/api/doctors/${doctor.id}` : '/api/doctors/me';
         const method = doctor?.id ? 'PUT' : 'POST';
 
-        const res = await fetch(endpoint, {
-          method,
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-          body: JSON.stringify(payload),
-        });
+        const docRes = await fetch(endpoint, { method, headers, body: JSON.stringify(payload) });
+        const docResult = await docRes.json();
 
-        const result = await res.json();
-        if (res.ok && result.success) {
-          toast({ title: isRTL ? 'تم الحفظ' : 'Saved', description: isRTL ? 'تم تحديث ملف الطبيب' : 'Doctor profile updated' });
-          setDoctor(result.data);
-          // refresh auth context by reloading to ensure user.doctorId is present
-          window.location.reload();
+        if (docRes.ok && docResult.success) {
+          setDoctor(docResult.data);
         } else {
-          toast({ title: isRTL ? 'خطأ' : 'Erreur', description: result.message || 'Failed', variant: 'destructive' });
+          toast({ title: isRTL ? 'خطأ' : 'Erreur', description: docResult.message || 'Failed to update doctor profile', variant: 'destructive' });
+          setIsLoading(false);
+          return;
         }
       }
 
+      toast({ title: isRTL ? 'تم الحفظ' : 'Saved', description: isRTL ? 'تم تحديث الملف الشخصي' : 'Profile updated successfully' });
       setIsLoading(false);
     } catch (err) {
       console.error('Failed to save profile', err);
