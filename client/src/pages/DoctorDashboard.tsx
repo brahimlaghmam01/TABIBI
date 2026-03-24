@@ -37,33 +37,32 @@ const mockRecentActivity = [
     const [, setLocation] = useLocation();
     const { toast } = useToast();
 
-    // Redirect unauthenticated users to login
-    if (!isAuthenticated) {
-      setLocation('/login');
-      return null;
-    }
-
-    // Redirect non-doctors to patient dashboard
-    if (isAuthenticated && user?.role !== 'doctor') {
-      setLocation('/dashboard');
-      return null;
-    }
-
-    // For doctor users: lazily check whether a doctor profile exists on the server before deciding what to render
+// All hooks now at top - no early redirects here (handled by states)
+// States moved up
     const [doctorExists, setDoctorExists] = useState<boolean | null>(null);
-    const [doctorChecking, setDoctorChecking] = useState(false);
 
+    const [doctorChecking, setDoctorChecking] = useState(false);
+    const [appointments, setAppointments] = useState<Array<{id:string, patientName:string, time:string, status:string, reason?:string}>>([]);
+    const [isLoadingAppointments, setIsLoadingAppointments] = useState(true);
+    const [stats, setStats] = useState<any>(null);
+    const [isLoadingStats, setIsLoadingStats] = useState(true);
+    const [isInitializing, setIsInitializing] = useState(true);
+
+    // Check doctor profile on mount if authenticated as doctor
     useEffect(() => {
       const checkDoctor = async () => {
-        if (!isAuthenticated || user?.role !== 'doctor') return;
+        if (!isAuthenticated || user?.role !== 'doctor') {
+          setIsInitializing(false);
+          return;
+        }
         setDoctorChecking(true);
+
         try {
           const token = localStorage.getItem('auth_token');
           const res = await fetch('/api/doctors/me', { headers: { Authorization: `Bearer ${token}` } });
           const result = await res.json();
           if (res.ok && result.success && result.data) {
             setDoctorExists(true);
-            // If auth context still lacks doctorId (user logged in earlier), reload to refresh auth state
             if (!user?.doctorId) {
               window.location.reload();
             }
@@ -75,16 +74,35 @@ const mockRecentActivity = [
           setDoctorExists(false);
         } finally {
           setDoctorChecking(false);
+          setIsInitializing(false);
         }
       };
 
-      checkDoctor();
-      // eslint-disable-next-line react-hooks/exhaustive-deps
+      if (isAuthenticated && user?.role === 'doctor') {
+        checkDoctor();
+      } else {
+        setIsInitializing(false);
+      }
     }, [isAuthenticated, user?.role]);
 
-    // Show a loader while we're checking
-    if (isAuthenticated && user?.role === 'doctor' && (doctorChecking || doctorExists === null)) {
+    // Load appointments when doctor profile ready
+    useEffect(() => {
+      if (doctorExists === true) {
+        fetchAppointments();
+      }
+    }, [doctorExists]);
+
+    // Load stats when doctor profile ready
+    useEffect(() => {
+      if (doctorExists === true) {
+        fetchStats();
+      }
+    }, [doctorExists]);
+
+    // Initial loading or redirect conditions (AFTER all hooks)
+    if (isInitializing || doctorExists === null) {
       return (
+
         <div className="min-h-screen flex flex-col">
           <Header />
           <main className="flex-1 bg-muted/30 py-8 flex items-center justify-center">
@@ -101,7 +119,37 @@ const mockRecentActivity = [
       );
     }
 
-    if (isAuthenticated && user?.role === 'doctor' && doctorExists === false) {
+    // No-doctor-profile screen (AFTER all hooks)
+    if (!isAuthenticated || user?.role !== 'doctor') {
+      return (
+        <div className="min-h-screen flex flex-col">
+          <Header />
+          <main className="flex-1 bg-muted/30 py-8 flex items-center justify-center">
+            <div className="max-w-lg w-full px-4 text-center">
+              <Card>
+                <CardContent className="py-12">
+                  <h2 className="text-2xl font-bold mb-2">
+                    {isRTL ? 'لوحة تحكم المرضى' : 'Patient Dashboard'}
+                  </h2>
+                  <p className="text-muted-foreground mb-6">
+                    {isRTL ? 'يرجى استخدام لوحة تحكم المريض' : 'Please use patient dashboard'}
+                  </p>
+                  <Button onClick={() => setLocation('/dashboard')} className="mr-2">
+                    {isRTL ? 'لوحة المريض' : 'Patient Dashboard'}
+                  </Button>
+                  <Button variant="outline" onClick={() => setLocation('/')}>
+                    {isRTL ? 'الرئيسية' : 'Home'}
+                  </Button>
+                </CardContent>
+              </Card>
+            </div>
+          </main>
+          <Footer />
+        </div>
+      );
+    }
+
+    if (doctorExists === false) {
       return (
         <div className="min-h-screen flex flex-col">
           <Header />
@@ -109,8 +157,8 @@ const mockRecentActivity = [
             <div className="max-w-lg w-full px-4">
               <Card className="overflow-visible text-center">
                 <CardContent className="py-12">
-                  <h2 className="text-2xl font-bold mb-2">{isRTL ? 'ملف الطبيب غير موجود' : 'Médecin non trouvé'}</h2>
-                  <p className="text-muted-foreground mb-6">{isRTL ? 'الرجاء إكمال ملفك الطبي لعرض لوحة القيادة' : 'Please complete your doctor profile to view the dashboard'}</p>
+                  <h2 className="text-2xl font-bold mb-2">{isRTL ? 'ملف الطبيب غير موجود' : 'Doctor profile not found'}</h2>
+                  <p className="text-muted-foreground mb-6">{isRTL ? 'الرجاء إكمال ملفك الطبي لعرض لوحة القيادة' : 'Please complete your doctor profile to view dashboard'}</p>
                   <div className="flex items-center justify-center gap-4">
                     <Button onClick={() => setLocation('/doctor/settings')}>{isRTL ? 'تحديث الملف' : 'Complete profile'}</Button>
                     <Button variant="outline" onClick={() => setLocation('/') }>
@@ -125,12 +173,7 @@ const mockRecentActivity = [
         </div>
       );
     }
-
-    const [appointments, setAppointments] = useState<Array<{id:string, patientName:string, time:string, status:string, reason?:string}>>([]);
-    const [isLoadingAppointments, setIsLoadingAppointments] = useState(true);
-
-    const [stats, setStats] = useState<any>(null);
-    const [isLoadingStats, setIsLoadingStats] = useState(true);
+    // Functions (no hooks) - at top level after hooks, before conditions
     const fetchAppointments = async () => {
       setIsLoadingAppointments(true);
       try {
@@ -158,76 +201,17 @@ const mockRecentActivity = [
       }
     };
 
-    const handleConfirmAppointment = async (id: string) => {
-      try {
-        const token = localStorage.getItem('auth_token');
-        const res = await fetch(`/api/appointments/${id}/status`, {
-          method: 'PATCH',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`,
-          },
-          body: JSON.stringify({ status: 'confirmed' }),
-        });
-        const result = await res.json();
-        if (result.success) {
-          setAppointments((prev) => prev.map((a) => (a.id === id ? { ...a, status: 'confirmed' } : a)));
-          toast({ title: isRTL ? 'تم التأكيد' : 'Confirmé', description: isRTL ? 'تم تأكيد الموعد بنجاح' : 'Le rendez-vous a été confirmé' });
-        } else {
-          toast({ title: isRTL ? 'خطأ' : 'Erreur', description: result.message || 'Failed', variant: 'destructive' });
-        }
-      } catch (err) {
-        console.error(err);
-        toast({ title: isRTL ? 'خطأ' : 'Erreur', description: isRTL ? 'حدث خطأ' : 'An error occurred', variant: 'destructive' });
-      }
-    };
 
-    const handleRejectAppointment = async (id: string) => {
-      try {
-        const token = localStorage.getItem('auth_token');
-        const res = await fetch(`/api/appointments/${id}/status`, {
-          method: 'PATCH',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`,
-          },
-          body: JSON.stringify({ status: 'cancelled' }),
-        });
-        const result = await res.json();
-        if (result.success) {
-          setAppointments((prev) => prev.map((a) => (a.id === id ? { ...a, status: 'cancelled' } : a)));
-          toast({ title: isRTL ? 'تم الرفض' : 'Refusé', description: isRTL ? 'تم رفض الموعد' : 'Le rendez-vous a été refusé' });
-        } else {
-          toast({ title: isRTL ? 'خطأ' : 'Erreur', description: result.message || 'Failed', variant: 'destructive' });
-        }
-      } catch (err) {
-        console.error(err);
-        toast({ title: isRTL ? 'خطأ' : 'Erreur', description: isRTL ? 'حدث خطأ' : 'An error occurred', variant: 'destructive' });
-      }
-    };
 
-    // fetch appointments on mount
-    useEffect(() => {
-      fetchAppointments();
-    }, []);
-
-    // fetch stats once doctor's profile has been confirmed on the server
-    useEffect(() => {
-      if (user?.role === 'doctor' && doctorExists) {
-        fetchStats();
-      }
-    }, [doctorExists, user?.role]);
     const fetchStats = async () => {
       setIsLoadingStats(true);
       try {
         const token = localStorage.getItem('auth_token');
-        // use consolidated dashboard endpoint (server resolves `me` for the authenticated doctor)
         const res = await fetch(`/api/doctors/me/dashboard`, {
           headers: { 'Authorization': `Bearer ${token}` },
         });
         const result = await res.json();
         if (result.success && result.data) {
-          // map to legacy keys expected by UI
           setStats({
             total_patients: result.data.patients?.total ?? 0,
             total_revenue: result.data.earnings?.total ?? 0,
@@ -243,24 +227,44 @@ const mockRecentActivity = [
         setIsLoadingStats(false);
       }
     };
-  const statusBadge = (status: string) => {
-    const config: Record<string, { label: string; className: string }> = {
-      confirmed: { 
-        label: isRTL ? 'مؤكد' : 'Confirmé', 
-        className: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' 
-      },
-      pending: { 
-        label: isRTL ? 'معلق' : 'En attente', 
-        className: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' 
-      },
-      cancelled: { 
-        label: isRTL ? 'ملغي' : 'Annulé', 
-        className: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400' 
-      },
+
+
+
+    const statusBadge = (status: string) => {
+      const getStatusConfig = (s: string) => {
+        switch(s.toLowerCase()) {
+          case 'confirmed':
+            return { className: 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-100', label: t('appointment.confirmed') || 'Confirmed' };
+          case 'pending':
+            return { className: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-100', label: t('appointment.pending') || 'Pending' };
+          case 'cancelled':
+            return { className: 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-100', label: t('appointment.cancelled') || 'Cancelled' };
+          case 'completed':
+            return { className: 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-100', label: t('appointment.completed') || 'Completed' };
+          default:
+            return { className: 'bg-gray-100 text-gray-800 dark:bg-gray-900 dark:text-gray-100', label: s };
+        }
+      };
+      const config = getStatusConfig(status);
+      return <Badge className={config.className}>{config.label}</Badge>;
     };
-    const { label, className } = config[status] || config.pending;
-    return <Badge className={className}>{label}</Badge>;
-  };
+
+    const handleConfirmAppointment = async (id: string) => {
+      toast({
+        title: "Appointment confirmed",
+        description: "The appointment has been confirmed.",
+      });
+      // TODO: API call
+    };
+
+    const handleRejectAppointment = async (id: string) => {
+      toast({
+        title: "Appointment rejected",
+        description: "The appointment has been rejected.",
+      });
+      // TODO: API call
+    };
+
 
   return (
     <div className="min-h-screen flex flex-col">

@@ -44,6 +44,9 @@ class User extends Authenticatable implements JWTSubject
         ];
     }
 
+    /**
+     * Relationships
+     */
     public function doctor()
     {
         return $this->hasOne(Doctor::class);
@@ -67,6 +70,75 @@ class User extends Authenticatable implements JWTSubject
     public function reviews()
     {
         return $this->hasMany(Review::class, 'patient_id');
+    }
+
+    /**
+     * New relationships for conversations
+     */
+    public function conversations()
+    {
+        return $this->belongsToMany(Conversation::class, 'conversation_participants')
+            ->withPivot('joined_at', 'last_read_at')
+            ->withTimestamps();
+    }
+
+    public function sentPayments()
+    {
+        return $this->hasMany(Payment::class, 'user_id');
+    }
+
+    public function receivedPayments()
+    {
+        return $this->hasMany(Payment::class, 'doctor_id');
+    }
+
+    /**
+     * Get conversations with a specific user
+     */
+    public function conversationWith($otherUserId)
+    {
+        return Conversation::whereHas('participants', function ($query) {
+            $query->where('user_id', $this->id);
+        })
+        ->whereHas('participants', function ($query) use ($otherUserId) {
+            $query->where('user_id', $otherUserId);
+        })
+        ->where('type', Conversation::TYPE_DIRECT)
+        ->first();
+    }
+
+    /**
+     * Get unread messages count
+     */
+    public function unreadMessagesCount()
+    {
+        return $this->receivedMessages()
+            ->where('is_read', false)
+            ->count();
+    }
+
+    /**
+     * Check if user is admin
+     */
+    public function isAdmin()
+    {
+        return $this->role === 'admin';
+    }
+
+    /**
+     * Check if user is doctor
+     */
+    public function isDoctor()
+    {
+        return $this->role === 'doctor';
+    }
+
+    /**
+     * Check if user is patient
+     */
+    public function isPatient()
+    {
+        return $this->role === 'patient';
     }
 }
 

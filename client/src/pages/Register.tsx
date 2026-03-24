@@ -107,13 +107,7 @@ export default function Register() {
         title: isRTL ? 'تم التسجيل بنجاح' : 'Inscription réussie',
         description: isRTL ? 'مرحباً بك في طبيبي!' : 'Bienvenue sur Tabibii!',
       });
-
-      // Redirect based on role
-      if (activeTab === 'doctor') {
-        setLocation('/doctor/dashboard');
-      } else {
-        setLocation('/dashboard');
-      }
+      // Redirect is handled by AuthContext based on role from API
     } else {
       toast({
         title: isRTL ? 'خطأ' : 'Erreur',

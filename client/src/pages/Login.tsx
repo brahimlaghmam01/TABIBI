@@ -1,16 +1,15 @@
 import { useState } from 'react';
 import { Link, useLocation } from 'wouter';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { useAuth, UserRole } from '@/contexts/AuthContext';
+import { useAuth } from '@/contexts/AuthContext';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useToast } from '@/hooks/use-toast';
-import { Eye, EyeOff, User, Stethoscope, Shield } from 'lucide-react';
+import { Eye, EyeOff } from 'lucide-react';
 
 export default function Login() {
   const { t, isRTL } = useLanguage();
@@ -22,7 +21,6 @@ export default function Login() {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [activeTab, setActiveTab] = useState<'patient' | 'doctor' | 'admin'>('patient');
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -47,15 +45,6 @@ export default function Login() {
         title: isRTL ? 'تم تسجيل الدخول' : 'Connexion réussie',
         description: isRTL ? 'مرحباً بك!' : 'Bienvenue!',
       });
-
-      // Redirect based on selected tab (role)
-      if (activeTab === 'admin') {
-        setLocation('/admin');
-      } else if (activeTab === 'doctor') {
-        setLocation('/doctor/dashboard');
-      } else {
-        setLocation('/dashboard');
-      }
     } else {
       toast({
         title: isRTL ? 'خطأ' : 'Erreur',
@@ -63,12 +52,6 @@ export default function Login() {
         variant: 'destructive',
       });
     }
-  };
-
-  const roleIcons = {
-    patient: User,
-    doctor: Stethoscope,
-    admin: Shield,
   };
 
   return (
@@ -84,23 +67,6 @@ export default function Login() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as UserRole)} className="mb-6">
-              <TabsList className="grid w-full grid-cols-3">
-                <TabsTrigger value="patient" className="gap-1" data-testid="tab-patient">
-                  <User className="h-4 w-4" />
-                  {t('auth.asPatient')}
-                </TabsTrigger>
-                <TabsTrigger value="doctor" className="gap-1" data-testid="tab-doctor">
-                  <Stethoscope className="h-4 w-4" />
-                  {t('auth.asDoctor')}
-                </TabsTrigger>
-                <TabsTrigger value="admin" className="gap-1" data-testid="tab-admin">
-                  <Shield className="h-4 w-4" />
-                  Admin
-                </TabsTrigger>
-              </TabsList>
-            </Tabs>
-
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
                 <Label htmlFor="email">{t('auth.email')}</Label>

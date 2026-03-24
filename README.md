@@ -5,7 +5,7 @@ Tabibii (طبيبي) is a national medical appointment booking platform for Moro
 
 ## Current State
 **Phase**: Full-Stack Development
-**Status**: Frontend completed, Laravel Backend ready
+**Status**: Backend optimized with new features (Payments, Conversations, Schedule Exceptions, Doctor Profiles)
 
 ## Project Architecture
 
@@ -45,9 +45,17 @@ backend/                     # Laravel Backend
 │   │   │   ├── MessageController.php
 │   │   │   ├── ReviewController.php
 │   │   │   ├── SubscriptionController.php
-│   │   │   └── AdminController.php
+│   │   │   ├── AdminController.php
+│   │   │   ├── PaymentController.php    # NEW
+│   │   │   ├── ConversationController.php # NEW
+│   │   │   └── DoctorProfileController.php # NEW
 │   │   └── Middleware/      # Custom middleware
 │   └── Models/              # Eloquent models
+│       ├── Payment.php      # NEW
+│       ├── Conversation.php # NEW
+│       ├── ScheduleException.php # NEW
+│       ├── DoctorProfile.php # NEW
+│       └── AppointmentLocation.php # NEW
 ├── database/
 │   ├── migrations/          # Database migrations
 │   └── seeders/             # Database seeders
@@ -65,9 +73,40 @@ backend/                     # Laravel Backend
 - Complete translations for all UI text
 
 ### User Roles
-1. **Patient**: Search doctors, book appointments, manage bookings, message doctors
-2. **Doctor**: Manage schedule, view/confirm appointments, respond to messages, subscription management
-3. **Admin**: Manage all users, view statistics, approve doctors, manage subscriptions
+1. **Patient**: Search doctors, book appointments, manage bookings, message doctors, make payments
+2. **Doctor**: Manage schedule, view/confirm appointments, respond to messages, subscription management, manage schedule exceptions, view earnings
+3. **Admin**: Manage all users, view statistics, approve doctors, manage subscriptions, view payment analytics
+
+### New Features (v2.0)
+1. **Payments System**
+   - Stripe, PayPal, Cash, Bank Transfer support
+   - Payment tracking and history
+   - Doctor earnings dashboard
+   - Payment status management
+
+2. **Conversations**
+   - Direct messaging between patients and doctors
+   - Group conversations support
+   - Read receipts
+   - Unread message counts
+
+3. **Schedule Exceptions**
+   - Holiday management
+   - Sick leave tracking
+   - Special hours
+   - Date ranges support
+
+4. **Extended Doctor Profiles**
+   - Cabinet address and GPS coordinates
+   - Online consultation links
+   - Certifications and education
+   - Languages spoken
+   - License information
+
+5. **Appointment Locations**
+   - Domicile appointment addresses
+   - GPS coordinates for mapping
+   - Special instructions
 
 ### Design System
 - Moroccan-inspired color palette (green primary #158A65)
@@ -76,20 +115,6 @@ backend/                     # Laravel Backend
 - Full dark mode support
 
 ## Running the Project
-
-### Seeder: Demo data for doctor dashboard
-
-A convenience seeder is available to populate a demo doctor, several demo patients, and a set of appointments (past and future) useful for validating the doctor dashboard visuals.
-
-Run:
-
-```bash
-cd backend
-php artisan db:seed --class=DemoDoctorSeeder
-```
-
-Then login with: `demo-doctor@example.com` / `password`
-
 
 ### Prerequisites
 - PHP 8.1+
@@ -125,6 +150,14 @@ npm run dev
 ```
 Frontend runs on http://localhost:5173
 
+### Running New Migrations
+After pulling updates, run new migrations:
+```bash
+cd backend
+php artisan migrate
+php artisan db:seed
+```
+
 ### Default Users (after seeding)
 | Role    | Email                      | Password |
 |---------|----------------------------|----------|
@@ -141,27 +174,65 @@ Frontend runs on http://localhost:5173
 - `GET /api/doctors/{id}` - Doctor details
 - `GET /api/doctors/{id}/schedules` - Doctor schedules
 - `GET /api/doctors/{id}/available-slots?date=YYYY-MM-DD` - Available time slots
+- `GET /api/availability/check` - Check doctor availability
 
 ### Protected (requires JWT token)
 - `GET /api/auth/me` - Current user info
 - `POST /api/appointments` - Book appointment
 - `GET /api/appointments` - List user appointments
-- `POST /api/messages` - Send message
-- `GET /api/messages/conversations` - List conversations
+
+### Payments (NEW)
+- `GET /api/payments` - List user payments
+- `POST /api/payments` - Create payment
+- `GET /api/payments/{id}` - Payment details
+- `PATCH /api/payments/{id}/status` - Update payment status (webhook)
+- `GET /api/payments/doctor` - Doctor's payment history
+- `GET /api/payments/doctor/stats` - Payment statistics
+
+### Conversations (NEW)
+- `GET /api/conversations` - List conversations
+- `POST /api/conversations` - Create conversation
+- `GET /api/conversations/{id}` - Get conversation with messages
+- `POST /api/conversations/{id}/messages` - Send message
+- `DELETE /api/conversations/{id}` - Delete conversation
+
+### Doctor Profile Extended (NEW)
+- `GET /api/doctors/me/profile` - Get extended profile
+- `PUT /api/doctors/me/profile` - Update extended profile
+- `GET /api/doctors/me/schedule-exceptions` - List schedule exceptions
+- `POST /api/doctors/me/schedule-exceptions` - Add schedule exception
+- `DELETE /api/doctors/me/schedule-exceptions/{id}` - Delete exception
 
 ### Admin Only
 - `GET /api/admin/dashboard` - Dashboard stats
 - `GET /api/admin/users` - Manage users
 - `GET /api/admin/doctors` - Manage doctors
 - `PATCH /api/admin/doctors/{id}/verify` - Verify doctor
+- `GET /api/admin/payments` - All payments
+- `GET /api/admin/payments/stats` - Payment analytics
 
 ### Doctor Dashboard
 - `GET /api/doctors/me/dashboard` - Get consolidated dashboard payload for the authenticated doctor (earnings, appointments, patients, charts, recent bookings)
 - `GET /api/doctors/{id}/dashboard` - Get dashboard payload for the specified doctor (admin-only or owner)
+
+## Database Schema
+
+See `backend/database/ERD.md` for the complete Entity Relationship Diagram with all tables, indexes, and relationships.
+
+### New Tables
+- `payments` - Payment transactions
+- `conversations` - Message conversations
+- `conversation_participants` - Conversation participants (N:M)
+- `schedule_exceptions` - Doctor unavailable dates
+- `doctor_profiles` - Extended doctor information
+- `appointment_locations` - Domicile appointment addresses
+
 ## Recent Changes
-- 2024-12-17: Migrated to Laravel + MySQL backend
-  - Replaced Express.js with Laravel 10
-  - Added MySQL database with phpMyAdmin
-  - Implemented JWT authentication
-  - Created full API for all features
-  - Added Docker Compose for database services
+- 2025-01-01: Database Optimization & New Features
+  - Added payments system with Stripe/PayPal support
+  - Added conversations for messaging
+  - Added schedule exceptions management
+  - Added extended doctor profiles
+  - Added appointment locations for domicile visits
+  - Optimized indexes for better query performance
+  - Added comprehensive seeders for demo data

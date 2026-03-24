@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useEffect, ReactNode, useCallback } from 'react';
 import { setAuthToken, removeAuthToken } from '@/lib/queryClient';
+import { useLocation } from 'wouter';
 
 export type UserRole = 'patient' | 'doctor' | 'admin';
 
@@ -55,6 +56,7 @@ const API_BASE_URL = '/api';
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [, setLocation] = useLocation();
 
   // Check for existing token on mount
   useEffect(() => {
@@ -65,6 +67,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setIsLoading(false);
     }
   }, []);
+
+  // Helper function to redirect based on role
+  const redirectBasedOnRole = (role: UserRole) => {
+    switch (role) {
+      case 'admin':
+        setLocation('/admin');
+        break;
+      case 'doctor':
+        setLocation('/doctor/dashboard');
+        break;
+      case 'patient':
+      default:
+        setLocation('/patient/dashboard');
+        break;
+    }
+  };
 
   const fetchCurrentUser = async () => {
     try {
@@ -121,7 +139,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (response.ok && result.success) {
         const { user: apiUser, token } = result.data;
         setAuthToken(token);
-        setUser({
+        
+        const userData = {
           id: String(apiUser.id),
           name: apiUser.name,
           email: apiUser.email,
@@ -131,8 +150,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           specialty: apiUser.doctor?.specialty,
           city: apiUser.doctor?.city,
           doctorId: apiUser.doctor?.id ? String(apiUser.doctor.id) : undefined,
-        });        // Ensure we fetch a fully populated user (including doctor) after login
-        fetchCurrentUser();        return { success: true };
+        };
+        
+        setUser(userData);
+        
+        // Redirect based on actual role from API response
+        redirectBasedOnRole(apiUser.role);
+        
+        return { success: true };
       } else {
         return { success: false, error: result.message || 'Login failed' };
       }
@@ -172,16 +197,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (response.ok && result.success) {
         const { user: apiUser, token } = result.data;
         setAuthToken(token);
-        setUser({
+        
+        const userData = {
           id: String(apiUser.id),
           name: apiUser.name,
           email: apiUser.email,
           phone: apiUser.phone,
           role: apiUser.role,
           avatar: apiUser.avatar,
-        });
-        // Refresh the user to get doctor profile if applicable
-        fetchCurrentUser();
+        };
+        
+        setUser(userData);
+        
+        // Redirect based on actual role from API response
+        redirectBasedOnRole(apiUser.role);
+        
         return { success: true };
       } else {
         const errorMsg = result.errors

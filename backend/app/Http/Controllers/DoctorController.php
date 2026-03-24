@@ -194,10 +194,23 @@ class DoctorController extends Controller
             return $this->errorResponse('Unauthorized', 401);
         }
 
-        $doctor = Doctor::firstOrCreate(
-            ['user_id' => $user->id],
-            ['specialty' => 'General']
-        );
+        // Check if user has a doctor record
+        $doctor = Doctor::where('user_id', $user->id)->first();
+        
+        // If no doctor record exists, create one with default values
+        if (!$doctor) {
+            $doctor = Doctor::create([
+                'user_id' => $user->id,
+                'specialty' => 'General',
+                'city' => 'Casablanca',
+                'price' => 200,
+                'experience_years' => 1,
+                'is_verified' => false,
+            ]);
+        }
+
+        // Always load relationships
+        $doctor = Doctor::with('user:id,name,email,phone,avatar', 'schedules')->find($doctor->id);
 
         return $this->successResponse($doctor);
     }
